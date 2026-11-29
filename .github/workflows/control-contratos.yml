@@ -32,8 +32,8 @@ jobs:
       AUTH_MODO: ${{ vars.AUTH_MODO }}
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
-      DATABRICKS_WAREHOUSE_ID: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
-      BUNDLE_VAR_warehouse_id: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
+      DATABRICKS_WAREHOUSE_ID: ${{ secrets.DATABRICKS_WAREHOUSE_ID }}
+      BUNDLE_VAR_warehouse_id: ${{ secrets.DATABRICKS_WAREHOUSE_ID }}
       BUNDLE_VAR_carpeta_raiz: ${{ secrets.CARPETA_RAIZ }}
       BCP_CATALOGO: ${{ secrets.BCP_CATALOGO }}
       BUNDLE_VAR_catalogo: ${{ secrets.BCP_CATALOGO }}

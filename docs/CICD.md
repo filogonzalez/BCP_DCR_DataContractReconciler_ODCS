@@ -106,7 +106,6 @@ Variables del repositorio (Settings, Secrets and variables, Actions, Variables):
 | Nombre | Valor |
 |---|---|
 | `AUTH_MODO` | `oidc` o `secreto` |
-| `DATABRICKS_WAREHOUSE_ID` | Id del SQL warehouse que usa el motor |
 
 Secretos del repositorio:
 
@@ -116,6 +115,7 @@ Secretos del repositorio:
 | `CARPETA_RAIZ` | Siempre. Carpeta del espacio de trabajo para el bundle (`BUNDLE_VAR_carpeta_raiz`). |
 | `BCP_CATALOGO` | Siempre. Nombre del catálogo físico de Unity Catalog, el único que existe para dev y pre. Se exporta como `BCP_CATALOGO` y `BUNDLE_VAR_catalogo` en los jobs que ejecutan el motor o el bundle (`control-contratos`, `desplegar` y `promover`). Es un secreto de CI: GitHub lo oculta en los logs y el repositorio nunca lo contiene. |
 | `DATABRICKS_CLIENT_ID` | Siempre. Id de la aplicación del service principal. No es una credencial, pero se guarda como secreto para que no aparezca en los logs de un repositorio público. |
+| `DATABRICKS_WAREHOUSE_ID` | Siempre. Id del SQL warehouse que usan el motor y los tableros (`BUNDLE_VAR_warehouse_id`). Es un secreto por la misma razón que el id del service principal: los logs de un repositorio público son públicos. |
 | `DATABRICKS_CLIENT_SECRET` | Solo con `AUTH_MODO=secreto`. |
 | `NOMBRES_PROHIBIDOS` | Siempre. Lista separada por comas que usa el linter de estilo (sufijo `:propio` para nombres que también son palabras comunes). Vive solo como secreto, nunca en el repositorio. |
 
