@@ -1,0 +1,12 @@
+{
+  "resultado": "APROBABLE",
+  "nivel": "NIVEL_3",
+  "codigos": [],
+  "dependientes": 0,
+  "disparadores_incluye": [
+    "cambio_aditivo",
+    "posible_duplicado"
+  ],
+  "disparadores_excluye": [],
+  "evidencia_ia": false
+}

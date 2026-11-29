@@ -1,0 +1,184 @@
+name: promover
+
+# Promocion a pre: comentario /promover-pre en un PR mergeado (aprobador de promocion_pre)
+# o ejecucion manual con el numero del PR. Pasa por la misma guardia que dev.
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Numero del PR mergeado a promover a pre
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  autorizar:
+    name: Autorizar la promocion
+    if: github.event_name == 'workflow_dispatch' || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/promover-pre'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+      statuses: read
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      REPOSITORIO: ${{ github.repository }}
+      PR_ENTRADA: ${{ github.event.issue.number || inputs.pr }}
+      USUARIO: ${{ github.event.comment.user.login || github.actor }}
+    outputs:
+      pr: ${{ steps.pr.outputs.pr }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+      merge_sha: ${{ steps.pr.outputs.merge_sha }}
+      contratos: ${{ steps.contratos.outputs.contratos }}
+    steps:
+      - name: Codigo de main con historial
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: PR mergeado
+        id: pr
+        shell: bash
+        run: python scripts/ci/pr_de_commit.py resolver --pr "$PR_ENTRADA" --rama main
+
+      - name: Usuario autorizado para promover
+        shell: bash
+        run: python scripts/ci/aprobaciones.py promotor --usuario "$USUARIO" --politicas politicas/aprobadores.yaml
+
+      - name: Contratos cambiados por el PR
+        id: contratos
+        shell: bash
+        env:
+          MERGE_SHA: ${{ steps.pr.outputs.merge_sha }}
+        run: python scripts/ci/jobs_cambiados.py contratos --merge "$MERGE_SHA"
+
+      - name: Guardia aprobacion-nivel
+        shell: bash
+        env:
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+        run: python scripts/ci/estado.py guardia --sha "$HEAD_SHA"
+
+      - name: Aviso de rechazo en el PR
+        if: failure() && env.PR_ENTRADA != ''
+        shell: bash
+        run: python scripts/ci/comentario.py publicar --pr "$PR_ENTRADA" --texto "Promocion a pre no ejecutada. Revise que el PR este mergeado, que quien la pide sea aprobador de promocion y que el commit tenga aprobacion-nivel en success."
+
+  promover:
+    name: Promover a pre
+    needs: autorizar
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: pre
+    concurrency:
+      group: despliegue-pre
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+      statuses: read
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      REPOSITORIO: ${{ github.repository }}
+      AUTH_MODO: ${{ vars.AUTH_MODO }}
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_WAREHOUSE_ID: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
+      BUNDLE_VAR_warehouse_id: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
+      BUNDLE_VAR_carpeta_raiz: ${{ secrets.CARPETA_RAIZ }}
+      BCP_CATALOGO: ${{ secrets.BCP_CATALOGO }}
+      BUNDLE_VAR_catalogo: ${{ secrets.BCP_CATALOGO }}
+      PR_NUMERO: ${{ needs.autorizar.outputs.pr }}
+      HEAD_SHA: ${{ needs.autorizar.outputs.head_sha }}
+      CONTRATOS: ${{ needs.autorizar.outputs.contratos }}
+    steps:
+      - name: Codigo de main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependencias de Python
+        shell: bash
+        run: pip install pyyaml jsonschema databricks-sdk
+
+      - name: Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Autenticacion de Databricks
+        shell: bash
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+        run: bash scripts/ci/autenticar.sh
+
+      - name: Generar bundle de pre
+        shell: bash
+        env:
+          PYTHONPATH: src
+        run: bash scripts/ci/ejecutar.sh "generar" python -m contratos generar --ambiente pre
+
+      - name: Trabajos de los contratos cambiados
+        shell: bash
+        run: python scripts/ci/jobs_cambiados.py claves --raiz . --contratos "$CONTRATOS" --salida jobs.txt
+
+      - name: Desplegar bundle (pre)
+        shell: bash
+        run: bash scripts/ci/ejecutar.sh "bundle deploy" databricks bundle deploy -t pre --auto-approve
+
+      - name: Aplicar tablas, etiquetas y permisos (pre)
+        shell: bash
+        env:
+          PYTHONPATH: src
+        run: bash scripts/ci/ejecutar.sh "aplicar" python -m contratos aplicar --ambiente pre
+
+      - name: Ejecutar los trabajos de contratos cambiados
+        id: correr
+        shell: bash
+        run: |
+          python scripts/ci/correr_jobs.py --jobs jobs.txt --target pre \
+            --salida-json resultados.json --salida-md despliegue.md \
+            --sha7 "${HEAD_SHA:0:7}" --pr "$PR_NUMERO"
+
+      - name: Registrar la promocion en gobierno
+        if: always() && steps.correr.outcome != 'skipped'
+        shell: bash
+        env:
+          PYTHONPATH: src
+          RUN_IDS: ${{ steps.correr.outputs.run_ids }}
+        run: |
+          args=(--ambiente pre --sha "$HEAD_SHA" --pr "$PR_NUMERO")
+          if [ -n "$RUN_IDS" ]; then
+            read -r -a ids <<< "$RUN_IDS"
+            args+=(--run-ids "${ids[@]}")
+          fi
+          bash scripts/ci/ejecutar.sh "registrar" python -m contratos registrar "${args[@]}"
+
+      - name: Comentar el resultado en el PR
+        if: always() && steps.correr.outcome != 'skipped'
+        shell: bash
+        run: python scripts/ci/comentario.py publicar --pr "$PR_NUMERO" --archivo despliegue.md
+
+      - name: Resumen de la promocion
+        if: always() && steps.correr.outcome != 'skipped'
+        shell: bash
+        run: python scripts/ci/comentario.py resumen --archivo despliegue.md
+
+      - name: Aviso si la promocion se detuvo antes de los trabajos
+        if: failure() && steps.correr.outcome == 'skipped'
+        shell: bash
+        run: python scripts/ci/comentario.py publicar --pr "$PR_NUMERO" --texto "Promocion a pre detenida antes de ejecutar los trabajos. Revise el job promover del run."

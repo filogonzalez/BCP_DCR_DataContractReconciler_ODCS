@@ -1,0 +1,44 @@
+[
+  {
+    "source_table_full_name": "catalogo_pruebas.bcp_dev_cuentas_saldos.saldo_diario",
+    "target_table_full_name": "catalogo_pruebas.bcp_dev_riesgo.exposicion_diaria",
+    "entity_type": "JOB",
+    "entity_id": "101",
+    "entity_nombre": "[dev] consumidor_riesgo"
+  },
+  {
+    "source_table_full_name": "catalogo_pruebas.bcp_dev_cuentas_saldos.saldo_diario",
+    "target_table_full_name": null,
+    "entity_type": "DASHBOARD_V3",
+    "entity_id": "01f0saldosagencia",
+    "entity_nombre": "Saldos por agencia"
+  },
+  {
+    "source_table_full_name": "catalogo_pruebas.bcp_dev_cuentas_saldos.saldo_diario",
+    "target_table_full_name": "catalogo_pruebas.bcp_dev_cuentas_saldos.saldo_prom_mensual",
+    "entity_type": "JOB",
+    "entity_id": "102",
+    "entity_nombre": "[dev] cuentas_saldos · saldo_prom_mensual"
+  },
+  {
+    "source_table_full_name": "catalogo_pruebas.bcp_dev_cuentas_saldos.saldo_diario",
+    "target_table_full_name": "catalogo_pruebas.bcp_gob_gobierno.calidad_resultados",
+    "entity_type": "JOB",
+    "entity_id": "103",
+    "entity_nombre": "ruido: gobierno"
+  },
+  {
+    "source_table_full_name": "catalogo_pruebas.bcp_dev_cuentas_saldos.saldo_diario",
+    "target_table_full_name": null,
+    "entity_type": "DBSQL_QUERY",
+    "entity_id": "q-ci",
+    "entity_nombre": "ruido: consulta del CI"
+  },
+  {
+    "source_table_full_name": "catalogo_pruebas.bcp_dev_cuentas_saldos.saldo_diario",
+    "target_table_full_name": "catalogo_pruebas.bcp_dev_cuentas_saldos.saldo_diario",
+    "entity_type": "NOTEBOOK",
+    "entity_id": "n1",
+    "entity_nombre": "ruido: la misma tabla"
+  }
+]

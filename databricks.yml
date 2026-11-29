@@ -1,0 +1,70 @@
+# Declarative Automation Bundle del proyecto contratos-datos-poc.
+# No contiene host, perfil, rutas personales ni el nombre del catalogo fisico. El catalogo llega por
+# BUNDLE_VAR_catalogo (secreto BCP_CATALOGO en CI), la carpeta del workspace por BUNDLE_VAR_carpeta_raiz
+# y el almacen SQL por BUNDLE_VAR_warehouse_id.
+
+bundle:
+  name: contratos-datos-poc
+
+include:
+  - resources/base/*.yml
+  - resources/generados/*.yml
+
+# Los jobs leen contratos, politicas y configuracion desde el workspace en tiempo
+# de ejecucion, asi que esas carpetas deben sincronizarse aunque .gitignore las omita.
+sync:
+  include:
+    - src
+    - contratos
+    - politicas
+    - config
+    - transformaciones
+    - sql
+    - jobs
+    - notebooks
+    - dashboards
+
+variables:
+  catalogo:
+    description: Catálogo físico de Unity Catalog. Llega por BUNDLE_VAR_catalogo (secreto BCP_CATALOGO en CI). No tiene valor por defecto.
+  prefijo_esquema:
+    description: Prefijo de los esquemas de producto del ambiente (bcp_dev_ o bcp_pre_). Lo fija cada target.
+  esquema_gobierno:
+    description: Esquema de gobierno, compartido por todos los ambientes. Vive en el mismo catálogo físico.
+    default: bcp_gob_gobierno
+  warehouse_id:
+    description: Identificador del SQL warehouse de los tableros. Se pasa con BUNDLE_VAR_warehouse_id.
+  carpeta_raiz:
+    description: Carpeta del workspace donde vive el repositorio. Se pasa con BUNDLE_VAR_carpeta_raiz.
+
+workspace:
+  root_path: ${var.carpeta_raiz}/.bundle/${bundle.name}/${bundle.target}
+
+targets:
+  local:
+    default: true
+    variables:
+      prefijo_esquema: bcp_dev_
+    presets:
+      name_prefix: "[local] "
+      trigger_pause_status: PAUSED
+      tags:
+        proyecto: contratos_datos_poc
+
+  dev:
+    variables:
+      prefijo_esquema: bcp_dev_
+    presets:
+      name_prefix: "[dev] "
+      trigger_pause_status: PAUSED
+      tags:
+        proyecto: contratos_datos_poc
+
+  pre:
+    variables:
+      prefijo_esquema: bcp_pre_
+    presets:
+      name_prefix: "[pre] "
+      trigger_pause_status: PAUSED
+      tags:
+        proyecto: contratos_datos_poc

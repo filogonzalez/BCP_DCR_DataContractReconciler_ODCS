@@ -1,0 +1,22 @@
+# Consumidor del producto de saldos: construye riesgo.exposicion_diaria a partir de saldo_diario.
+# La programacion queda en pausa por presets.trigger_pause_status (databricks.yml).
+resources:
+  jobs:
+    consumidor_riesgo:
+      name: "Consumidor de riesgo: exposición diaria"
+      description: "Calcula la exposición diaria por agencia a partir de saldo_diario y la guarda en riesgo.exposicion_diaria. Corre a las 07:30 hora de Lima."
+      performance_target: STANDARD
+      schedule:
+        quartz_cron_expression: "0 30 7 * * ?"
+        timezone_id: America/Lima
+      environments:
+        - environment_key: motor
+          spec:
+            environment_version: "3"
+            dependencies: ["pyyaml>=6", "jsonschema>=4.20"]
+      tasks:
+        - task_key: exposicion_diaria
+          spark_python_task:
+            python_file: ../../jobs/ejecutar_sql.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}", "--archivo", "sql/consumidores/01_exposicion_diaria.sql"]
+          environment_key: motor

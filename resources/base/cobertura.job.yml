@@ -1,0 +1,21 @@
+# Cobertura semanal: registra qué tablas del ambiente tienen contrato y cuáles no.
+resources:
+  jobs:
+    cobertura_contratos:
+      name: "Cobertura de contratos"
+      description: "Revisa cada semana las tablas de los catálogos del ambiente y registra cuáles tienen contrato vigente. Alimenta el tablero de contratos de datos."
+      performance_target: STANDARD
+      schedule:
+        quartz_cron_expression: "0 0 6 ? * MON"
+        timezone_id: America/Lima
+      environments:
+        - environment_key: motor
+          spec:
+            environment_version: "3"
+            dependencies: ["pyyaml>=6", "jsonschema>=4.20"]
+      tasks:
+        - task_key: cobertura
+          spark_python_task:
+            python_file: ../../jobs/cobertura.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}"]
+          environment_key: motor

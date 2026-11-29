@@ -1,0 +1,16 @@
+resources/generados/*
+!resources/generados/.gitkeep
+.databricks/
+__pycache__/
+*.pyc
+.venv/
+informe.md
+evidencia.json
+plan*.json
+.DS_Store
+
+# Notas internas de construcción, fuera del repositorio
+docs/NOTAS_INTEGRACION.md
+# Carpetas que crea el despliegue dentro de la carpeta Git del workspace
+.bundle/
+tableros/

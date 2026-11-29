@@ -1,0 +1,27 @@
+# Sincronización bidireccional con el mock de Collibra. Primero sube lo que sabe Unity Catalog,
+# luego trae de Collibra los atributos que escribe el responsable (dominio, responsable, steward, terminos).
+resources:
+  jobs:
+    collibra_sincronizacion:
+      name: "Sincronización con Collibra (simulado)"
+      description: "Sincroniza atributos de activos entre Unity Catalog y Collibra simulado. Cada atributo tiene un solo escritor. Las diferencias de clasificación se registran como conflicto y no se sobrescriben."
+      performance_target: STANDARD
+      environments:
+        - environment_key: motor
+          spec:
+            environment_version: "3"
+            dependencies: ["pyyaml>=6", "jsonschema>=4.20"]
+      tasks:
+        - task_key: uc_a_collibra
+          spark_python_task:
+            python_file: ../../jobs/collibra_sync.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}", "--direccion", "uc_a_collibra"]
+          environment_key: motor
+
+        - task_key: collibra_a_uc
+          depends_on:
+            - task_key: uc_a_collibra
+          spark_python_task:
+            python_file: ../../jobs/collibra_sync.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}", "--direccion", "collibra_a_uc"]
+          environment_key: motor

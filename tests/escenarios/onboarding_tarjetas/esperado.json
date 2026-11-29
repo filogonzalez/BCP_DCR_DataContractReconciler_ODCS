@@ -1,0 +1,13 @@
+{
+  "resultado": "APROBABLE",
+  "nivel": "NIVEL_3",
+  "codigos": [],
+  "dependientes": 0,
+  "disparadores_incluye": [
+    "publica_a_nuevos_consumidores"
+  ],
+  "disparadores_excluye": [
+    "cambio_incompatible"
+  ],
+  "evidencia_ia": false
+}

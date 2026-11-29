@@ -1,0 +1,83 @@
+# Job de preparacion: crea esquemas, tablas de gobierno, datos de core y etiquetas.
+# Cada tarea ejecuta jobs/ejecutar_sql.py sobre un archivo SQL, en orden.
+resources:
+  jobs:
+    setup_datos:
+      name: "Preparar datos de contratos"
+      description: "Crea los esquemas y tablas de gobierno, carga los datos de core y las etiquetas de la demo, y registra una tabla sin contrato para la cobertura. Se ejecuta en orden y es idempotente."
+      performance_target: STANDARD
+      environments:
+        - environment_key: motor
+          spec:
+            environment_version: "3"
+            dependencies: ["pyyaml>=6", "jsonschema>=4.20"]
+      tasks:
+        - task_key: gobierno_01_esquemas
+          spark_python_task:
+            python_file: ../../jobs/ejecutar_sql.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}", "--archivo", "sql/gobierno/01_esquemas.sql"]
+          environment_key: motor
+
+        - task_key: gobierno_02_tablas
+          depends_on:
+            - task_key: gobierno_01_esquemas
+          spark_python_task:
+            python_file: ../../jobs/ejecutar_sql.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}", "--archivo", "sql/gobierno/02_tablas.sql"]
+          environment_key: motor
+
+        - task_key: gobierno_03_collibra_tablas
+          depends_on:
+            - task_key: gobierno_02_tablas
+          spark_python_task:
+            python_file: ../../jobs/ejecutar_sql.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}", "--archivo", "sql/gobierno/03_collibra_tablas.sql"]
+          environment_key: motor
+
+        - task_key: gobierno_04_collibra_semilla
+          depends_on:
+            - task_key: gobierno_03_collibra_tablas
+          spark_python_task:
+            python_file: ../../jobs/ejecutar_sql.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}", "--archivo", "sql/gobierno/04_collibra_semilla.sql"]
+          environment_key: motor
+
+        - task_key: core_01_esquemas
+          depends_on:
+            - task_key: gobierno_04_collibra_semilla
+          spark_python_task:
+            python_file: ../../jobs/ejecutar_sql.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}", "--archivo", "sql/setup/01_esquemas.sql"]
+          environment_key: motor
+
+        - task_key: core_02_core_tablas
+          depends_on:
+            - task_key: core_01_esquemas
+          spark_python_task:
+            python_file: ../../jobs/ejecutar_sql.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}", "--archivo", "sql/setup/02_core_tablas.sql"]
+          environment_key: motor
+
+        - task_key: core_03_core_datos
+          depends_on:
+            - task_key: core_02_core_tablas
+          spark_python_task:
+            python_file: ../../jobs/ejecutar_sql.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}", "--archivo", "sql/setup/03_core_datos.sql"]
+          environment_key: motor
+
+        - task_key: core_04_core_etiquetas
+          depends_on:
+            - task_key: core_03_core_datos
+          spark_python_task:
+            python_file: ../../jobs/ejecutar_sql.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}", "--archivo", "sql/setup/04_core_etiquetas.sql"]
+          environment_key: motor
+
+        - task_key: core_05_tabla_sin_contrato
+          depends_on:
+            - task_key: core_04_core_etiquetas
+          spark_python_task:
+            python_file: ../../jobs/ejecutar_sql.py
+            parameters: ["--raiz", "${workspace.file_path}", "--ambiente", "${bundle.target}", "--catalogo", "${var.catalogo}", "--archivo", "sql/setup/05_tabla_sin_contrato.sql"]
+          environment_key: motor

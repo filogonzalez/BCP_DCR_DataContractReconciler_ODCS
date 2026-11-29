@@ -1,0 +1,203 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: cuentas_saldos
+name: Saldos de cuentas
+version: 1.5.0
+status: active
+tenant: BCP
+domain: banca_personas
+dataProduct: cuentas_saldos
+description:
+  purpose: Saldos diarios y movimientos agregados por cuenta de ahorros y cuenta corriente, para analitica interna.
+  usage: Analitica interna y reportes de gestion. Reportes regulatorios solo con aprobacion del responsable.
+  limitations: No incluye datos personales del titular.
+team:
+  name: Equipo Cuentas
+  members:
+  - username: equipo.cuentas
+    role: owner
+  - username: steward.banca_personas
+    role: steward
+servers:
+- server: dev
+  type: databricks
+  environment: dev
+  catalog: bcp_dev
+  schema: cuentas_saldos
+- server: pre
+  type: databricks
+  environment: pre
+  catalog: bcp_pre
+  schema: cuentas_saldos
+slaProperties:
+- property: availability
+  value: 99.5
+  unit: percent
+customProperties:
+- property: bcp.grupo_lectura
+  value: gr_cuentas_saldos_lectura
+- property: bcp.slo_disponibilidad
+  value: '99.5'
+- property: bcp.usos_permitidos
+  value:
+  - analitica_interna
+  - reportes_gestion
+- property: bcp.consumidores
+  value:
+  - riesgo
+  - finanzas
+schema:
+- name: saldo_diario
+  physicalName: saldo_diario
+  logicalType: object
+  description: Saldo al cierre del dia por cuenta.
+  customProperties:
+  - property: bcp.modulo
+    value: ahorros
+  - property: bcp.frecuencia
+    value: cada_4_horas
+  - property: bcp.insumos
+    value:
+    - core.movimiento_core
+  - property: bcp.referencias
+    value:
+    - core.cuentas
+  - property: bcp.transformacion
+    value: transformaciones/cuentas_saldos/saldo_diario.sql
+  properties:
+  - name: fecha
+    physicalType: DATE
+    logicalType: date
+    description: Fecha del saldo.
+    classification: interno
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+  - name: cuenta_id
+    physicalType: STRING
+    logicalType: string
+    description: Identificador interno de la cuenta.
+    classification: confidencial
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+  - name: agencia_id
+    physicalType: STRING
+    logicalType: string
+    description: Agencia donde se abrio la cuenta.
+    classification: interno
+  - name: moneda
+    physicalType: STRING
+    logicalType: string
+    description: Moneda de la cuenta, PEN o USD.
+    classification: interno
+  - name: saldo_cierre
+    physicalType: DECIMAL(18,2)
+    logicalType: number
+    description: Saldo al cierre del dia, en la moneda de la cuenta.
+    classification: confidencial
+  quality:
+  - type: sql
+    description: Sin saldos de cierre nulos
+    query: SELECT COUNT(*) FROM ${object} WHERE saldo_cierre IS NULL
+    mustBe: 0
+  - type: sql
+    description: Una fila por cuenta y fecha
+    query: SELECT COUNT(*) FROM (SELECT fecha, cuenta_id FROM ${object} GROUP BY fecha, cuenta_id HAVING COUNT(*) > 1)
+    mustBe: 0
+- name: movimiento_diario
+  physicalName: movimiento_diario
+  logicalType: object
+  description: Abonos, cargos y numero de movimientos por cuenta y dia.
+  customProperties:
+  - property: bcp.modulo
+    value: ahorros
+  - property: bcp.frecuencia
+    value: diaria
+  - property: bcp.horario
+    value: 06:30
+  - property: bcp.insumos
+    value:
+    - core.movimiento_core
+  - property: bcp.transformacion
+    value: transformaciones/cuentas_saldos/movimiento_diario.sql
+  properties:
+  - name: fecha
+    physicalType: DATE
+    logicalType: date
+    description: Fecha de proceso.
+    classification: interno
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+  - name: cuenta_id
+    physicalType: STRING
+    logicalType: string
+    description: Identificador interno de la cuenta.
+    classification: confidencial
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+  - name: total_abonos
+    physicalType: DECIMAL(18,2)
+    logicalType: number
+    description: Suma de abonos del dia.
+    classification: confidencial
+  - name: total_cargos
+    physicalType: DECIMAL(18,2)
+    logicalType: number
+    description: Suma de cargos del dia.
+    classification: confidencial
+  - name: num_movimientos
+    physicalType: BIGINT
+    logicalType: integer
+    description: Numero de movimientos del dia.
+    classification: interno
+  quality:
+  - type: sql
+    description: Numero de movimientos no negativo
+    query: SELECT COUNT(*) FROM ${object} WHERE num_movimientos < 0
+    mustBe: 0
+- name: saldo_prom_mensual
+  physicalName: saldo_prom_mensual
+  logicalType: object
+  description: Saldo promedio del mes por cuenta.
+  customProperties:
+  - property: bcp.modulo
+    value: ahorros
+  - property: bcp.frecuencia
+    value: mensual
+  - property: bcp.horario
+    value: 07:00
+  - property: bcp.insumos
+    value:
+    - cuentas_saldos.saldo_diario
+  - property: bcp.transformacion
+    value: transformaciones/cuentas_saldos/saldo_prom_mensual.sql
+  properties:
+  - name: mes
+    physicalType: DATE
+    logicalType: date
+    description: Primer dia del mes.
+    classification: interno
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+  - name: cuenta_id
+    physicalType: STRING
+    logicalType: string
+    description: Identificador interno de la cuenta.
+    classification: confidencial
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+  - name: saldo_promedio
+    physicalType: DECIMAL(18,2)
+    logicalType: number
+    description: Promedio de los saldos de cierre del mes.
+    classification: confidencial
+  quality:
+  - type: sql
+    description: Sin saldos promedio nulos
+    query: SELECT COUNT(*) FROM ${object} WHERE saldo_promedio IS NULL
+    mustBe: 0

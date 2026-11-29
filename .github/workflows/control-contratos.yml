@@ -1,0 +1,250 @@
+name: control-contratos
+
+# Control de contratos sobre cada PR a main. El motor, las politicas y los scripts de CI
+# salen de main (.base/), no del PR, para que un PR no pueda cambiar sus propias reglas.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: estado-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  control:
+    name: Control de contratos
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      statuses: write
+      id-token: write
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      REPOSITORIO: ${{ github.repository }}
+      PR_NUMERO: ${{ github.event.pull_request.number }}
+      PR_SHA: ${{ github.event.pull_request.head.sha }}
+      AUTH_MODO: ${{ vars.AUTH_MODO }}
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_WAREHOUSE_ID: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
+      BUNDLE_VAR_warehouse_id: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
+      BUNDLE_VAR_carpeta_raiz: ${{ secrets.CARPETA_RAIZ }}
+      BCP_CATALOGO: ${{ secrets.BCP_CATALOGO }}
+      BUNDLE_VAR_catalogo: ${{ secrets.BCP_CATALOGO }}
+    steps:
+      - name: Codigo del PR con historial
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Base de main (motor, politicas y scripts de CI)
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf .base
+          mkdir .base
+          git archive origin/main src politicas scripts/ci | tar -x -C .base
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependencias de Python
+        shell: bash
+        run: pip install pyyaml jsonschema databricks-sdk
+
+      - name: Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Autenticacion de Databricks
+        shell: bash
+        env:
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+        run: bash .base/scripts/ci/autenticar.sh
+
+      - name: Estilo (linter de main sobre los archivos cambiados)
+        id: lint
+        continue-on-error: true
+        shell: bash
+        env:
+          NOMBRES_PROHIBIDOS: ${{ secrets.NOMBRES_PROHIBIDOS }}
+        run: python .base/scripts/ci/estilo.py --cambiados origin/main...HEAD
+
+      - name: Pruebas unitarias
+        id: pruebas
+        continue-on-error: true
+        shell: bash
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests
+
+      - name: Motor de control (validar)
+        id: validar
+        if: steps.lint.outcome == 'success' && steps.pruebas.outcome == 'success'
+        shell: bash
+        env:
+          PYTHONPATH: .base/src
+        run: |
+          set +e
+          bash .base/scripts/ci/ejecutar.sh "validar" python -m contratos validar \
+            --base-ref origin/main --head-ref HEAD \
+            --politicas .base/politicas --registrar-evidencia \
+            --pr "$PR_NUMERO" --sha "$PR_SHA" --repositorio "$REPOSITORIO" \
+            --ambiente dev --salida-md informe.md --salida-json evidencia.json
+          codigo=$?
+          set -e
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+
+      - name: Generar bundle de dev
+        id: generar
+        if: steps.validar.outputs.codigo == '0'
+        shell: bash
+        env:
+          PYTHONPATH: .base/src
+        run: bash .base/scripts/ci/ejecutar.sh "generar" python -m contratos generar --ambiente dev
+
+      - name: Validar bundle (dev)
+        id: bundle_validar
+        if: steps.generar.outcome == 'success'
+        shell: bash
+        run: bash .base/scripts/ci/ejecutar.sh "bundle validate" databricks bundle validate --strict -t dev
+
+      - name: Plan del bundle (dev)
+        id: plan
+        if: steps.bundle_validar.outcome == 'success'
+        shell: bash
+        run: |
+          set +e
+          databricks bundle plan -t dev -o json > plan.json 2> plan.err
+          codigo=$?
+          set -e
+          sed -E 's#https?://[^[:space:]"]+#<enlace omitido>#g' plan.err >&2
+          exit "$codigo"
+
+      - name: Plan en el motor (dev)
+        id: plan_uc
+        if: steps.plan.outcome == 'success'
+        shell: bash
+        env:
+          PYTHONPATH: .base/src
+        run: bash .base/scripts/ci/ejecutar.sh "plan UC" python -m contratos aplicar --ambiente dev --plan --salida-json plan_uc.json
+
+      - name: Anexar los planes al informe
+        id: anexar
+        if: steps.plan_uc.outcome == 'success'
+        shell: bash
+        env:
+          PYTHONPATH: .base/src
+        run: bash .base/scripts/ci/ejecutar.sh "anexar planes" python -m contratos anexar-plan --informe informe.md --plan-bundle plan.json --plan-uc plan_uc.json
+
+      - name: Resumen del plan del bundle
+        if: steps.plan.outcome == 'success'
+        shell: bash
+        run: |
+          python .base/scripts/ci/plan_resumen.py --plan plan.json --ambiente dev --salida-md resumen_plan.md
+          python .base/scripts/ci/comentario.py resumen --archivo resumen_plan.md
+
+      - name: Resultado previo a la decision
+        id: previo
+        if: always()
+        shell: bash
+        env:
+          LINT: ${{ steps.lint.outcome }}
+          PRUEBAS: ${{ steps.pruebas.outcome }}
+          CODIGO: ${{ steps.validar.outputs.codigo }}
+          GENERAR: ${{ steps.generar.outcome }}
+          BUNDLE: ${{ steps.bundle_validar.outcome }}
+          PLAN: ${{ steps.plan.outcome }}
+          PLAN_UC: ${{ steps.plan_uc.outcome }}
+          ANEXAR: ${{ steps.anexar.outcome }}
+        run: |
+          motivo=""
+          if [ "$LINT" != "success" ]; then
+            motivo="Falló el linter de estilo"
+          elif [ "$PRUEBAS" != "success" ]; then
+            motivo="Fallaron las pruebas unitarias"
+          elif [ -z "$CODIGO" ]; then
+            motivo="El motor de control no se ejecutó"
+          elif [ "$CODIGO" = "0" ]; then
+            for estado in "$GENERAR" "$BUNDLE" "$PLAN" "$PLAN_UC" "$ANEXAR"; do
+              if [ "$estado" != "success" ]; then
+                motivo="Falló la preparación del despliegue en dev"
+                break
+              fi
+            done
+          fi
+          if [ -z "$motivo" ]; then previo=ok; else previo=fallo; fi
+          echo "previo=$previo" >> "$GITHUB_OUTPUT"
+          echo "motivo=$motivo" >> "$GITHUB_OUTPUT"
+
+      - name: Decidir el resultado del control
+        id: decidir
+        if: always()
+        shell: bash
+        env:
+          CODIGO: ${{ steps.validar.outputs.codigo }}
+          PREVIO: ${{ steps.previo.outputs.previo }}
+          MOTIVO: ${{ steps.previo.outputs.motivo }}
+        run: python .base/scripts/ci/aprobaciones.py decidir --codigo "$CODIGO" --previo "$PREVIO" --evidencia evidencia.json --motivo "$MOTIVO"
+
+      - name: Preparar el comentario del PR
+        id: cuerpo
+        if: always()
+        shell: bash
+        env:
+          RESULTADO: ${{ steps.decidir.outputs.resultado }}
+          NIVEL: ${{ steps.decidir.outputs.nivel }}
+          PRODUCTOS: ${{ steps.decidir.outputs.productos }}
+          MOTIVO: ${{ steps.decidir.outputs.motivo }}
+        run: |
+          python .base/scripts/ci/aprobaciones.py preparar-cuerpo --informe informe.md --salida cuerpo.md \
+            --resultado "$RESULTADO" --nivel "$NIVEL" --productos "$PRODUCTOS" --sha "$PR_SHA" --motivo "$MOTIVO"
+
+      - name: Comentario fijo del control
+        if: always()
+        shell: bash
+        run: python .base/scripts/ci/comentario.py upsert --pr "$PR_NUMERO" --marcador "<!-- control-contratos -->" --archivo cuerpo.md
+
+      - name: Etiqueta de nivel
+        if: always()
+        shell: bash
+        env:
+          NIVEL: ${{ steps.decidir.outputs.nivel }}
+        run: python .base/scripts/ci/etiquetas.py fijar --pr "$PR_NUMERO" --nivel "$NIVEL"
+
+      - name: Estado aprobacion-nivel del commit
+        if: always()
+        shell: bash
+        env:
+          NIVEL: ${{ steps.decidir.outputs.nivel }}
+          PRODUCTOS: ${{ steps.decidir.outputs.productos }}
+          RESULTADO: ${{ steps.decidir.outputs.resultado }}
+        run: |
+          python .base/scripts/ci/aprobaciones.py estado --pr "$PR_NUMERO" --sha "$PR_SHA" \
+            --nivel "$NIVEL" --productos "$PRODUCTOS" --resultado "$RESULTADO" \
+            --politicas .base/politicas/aprobadores.yaml
+
+      - name: Resumen del control
+        if: always()
+        shell: bash
+        run: python .base/scripts/ci/comentario.py resumen --archivo cuerpo.md
+
+      - name: Fallar si el control no aprueba
+        if: always()
+        shell: bash
+        env:
+          RESULTADO: ${{ steps.decidir.outputs.resultado }}
+        run: |
+          if [ "$RESULTADO" != "APROBABLE" ]; then
+            echo "El control no aprueba este PR (resultado: ${RESULTADO:-sin resultado})." >&2
+            exit 1
+          fi

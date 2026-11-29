@@ -1,0 +1,76 @@
+name: aprobacion-nivel
+
+# Registra los /aprobar de los comentarios y recalcula el estado aprobacion-nivel.
+# Las politicas se leen de main. Un /aprobar solo cuenta para el commit que era la cabeza del PR.
+on:
+  issue_comment:
+    types: [created]
+  pull_request:
+    types: [synchronize]
+
+permissions: {}
+
+concurrency:
+  group: estado-pr-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  aprobar:
+    name: Registrar /aprobar
+    if: github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, '/aprobar')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      statuses: write
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      REPOSITORIO: ${{ github.repository }}
+    steps:
+      - name: Politicas de main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Registrar la aprobacion
+        shell: bash
+        run: python scripts/ci/aprobaciones.py responder --evento "$GITHUB_EVENT_PATH" --politicas politicas/aprobadores.yaml
+
+  sincronizar:
+    name: Recalcular el estado del commit nuevo
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      statuses: write
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      REPOSITORIO: ${{ github.repository }}
+      PR_NUMERO: ${{ github.event.pull_request.number }}
+      PR_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Politicas de main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Recalcular el estado
+        shell: bash
+        run: python scripts/ci/aprobaciones.py sincronizar --pr "$PR_NUMERO" --sha "$PR_SHA" --politicas politicas/aprobadores.yaml

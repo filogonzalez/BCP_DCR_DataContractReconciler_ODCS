@@ -1,0 +1,818 @@
+{
+  "datasets": [
+    {
+      "name": "ds_resumen",
+      "displayName": "Resumen por producto",
+      "queryLines": [
+        "SELECT contrato_id, producto, ambiente, nombre, version_vigente, vigente_desde, cambios_30d, bloqueados_30d, cambios_nivel_2_3_30d, calidad_ok_pct, ultima_sincronizacion ",
+        "FROM v_resumen_producto"
+      ],
+      "columns": [
+        {
+          "displayName": "Versión vigente",
+          "description": "Versión vigente más reciente dentro del filtro",
+          "expression": "MAX_BY(`version_vigente`, `vigente_desde`)"
+        },
+        {
+          "displayName": "Cambios 30 días",
+          "description": "Ejecuciones del control en los últimos 30 días",
+          "expression": "SUM(`cambios_30d`)"
+        },
+        {
+          "displayName": "Bloqueados 30 días",
+          "description": "Cambios bloqueados en los últimos 30 días",
+          "expression": "SUM(`bloqueados_30d`)"
+        },
+        {
+          "displayName": "Cambios nivel 2 y 3",
+          "description": "Cambios que requieren aprobación del COE o de gobierno en los últimos 30 días",
+          "expression": "SUM(`cambios_nivel_2_3_30d`)"
+        },
+        {
+          "displayName": "Calidad última corrida",
+          "description": "Promedio de reglas de calidad en OK de la última corrida por tabla",
+          "expression": "AVG(`calidad_ok_pct`)"
+        },
+        {
+          "displayName": "Última sincronización Collibra",
+          "description": "Última sincronización registrada en el registro de Collibra",
+          "expression": "MAX(`ultima_sincronizacion`)"
+        }
+      ]
+    },
+    {
+      "name": "ds_cambios_semana",
+      "displayName": "Ejecuciones por nivel y semana",
+      "queryLines": [
+        "SELECT CAST(DATE_TRUNC('WEEK', iniciado_en) AS DATE) AS semana, nivel_etiqueta, producto, ambiente, COUNT(*) AS ejecuciones ",
+        "FROM v_ejecuciones ",
+        "WHERE CAST(iniciado_en AS DATE) >= date_sub(current_date(), 84) ",
+        "GROUP BY semana, nivel_etiqueta, producto, ambiente ",
+        "ORDER BY semana"
+      ]
+    },
+    {
+      "name": "ds_cambios_recientes",
+      "displayName": "Cambios recientes",
+      "queryLines": [
+        "SELECT fecha, contrato_id, producto, ambiente, version_cambio, nivel_etiqueta, resultado_etiqueta, reglas_disparadas_texto, commit_corto, pr_texto, iniciado_en ",
+        "FROM v_ejecuciones ",
+        "ORDER BY iniciado_en DESC ",
+        "LIMIT 50"
+      ]
+    },
+    {
+      "name": "ds_reglas",
+      "displayName": "Resultados de reglas",
+      "queryLines": [
+        "SELECT ejecucion_corta, iniciado_en, contrato_id, producto, ambiente, regla_id, estado_etiqueta, codigo, mensaje, evidencia_ia_etiqueta ",
+        "FROM v_resultados_reglas ",
+        "ORDER BY iniciado_en DESC, regla_id ",
+        "LIMIT 200"
+      ]
+    },
+    {
+      "name": "ds_despliegues",
+      "displayName": "Despliegues",
+      "queryLines": [
+        "SELECT despliegue_corto, iniciado_en, ambiente, producto, contrato_id, version, commit_corto, pr_texto, recursos_crear, recursos_actualizar, recursos_borrar, resultado_etiqueta, desplegado_por, duracion_segundos ",
+        "FROM v_despliegues ",
+        "ORDER BY iniciado_en DESC ",
+        "LIMIT 100"
+      ]
+    },
+    {
+      "name": "ds_calidad",
+      "displayName": "Calidad última corrida",
+      "queryLines": [
+        "SELECT ambiente, producto, contrato_id, version, tabla, regla, resultado_etiqueta, valor, esperado, evaluado_en ",
+        "FROM v_calidad_ultima ",
+        "ORDER BY contrato_id, tabla, regla"
+      ]
+    },
+    {
+      "name": "ds_sync",
+      "displayName": "Sincronizacion Collibra",
+      "queryLines": [
+        "SELECT sincronizado_en, direccion_etiqueta, activo, atributo, estado_etiqueta, mensaje, intento ",
+        "FROM v_sync_collibra ",
+        "ORDER BY sincronizado_en DESC ",
+        "LIMIT 100"
+      ]
+    },
+    {
+      "name": "ds_cobertura",
+      "displayName": "Cobertura de tablas",
+      "queryLines": [
+        "SELECT ambiente, tabla_completa, estado_cobertura, tiene_contrato, contrato_id, evaluado_en ",
+        "FROM v_cobertura_ultima ",
+        "ORDER BY tiene_contrato, tabla_completa"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "resumen",
+      "displayName": "Resumen",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "titulo-resumen",
+            "multilineTextboxSpec": {
+              "lines": ["## Contratos de datos\n"]
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "subtitulo-resumen",
+            "multilineTextboxSpec": {
+              "lines": ["Versiones vigentes, cambios, calidad y sincronización con Collibra por producto y ambiente."]
+            }
+          },
+          "position": {"x": 0, "y": 1, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "filtro-producto-resumen",
+            "queries": [
+              {
+                "name": "q_producto_resumen",
+                "query": {
+                  "datasetName": "ds_resumen",
+                  "fields": [{"name": "producto", "expression": "`producto`"}],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_producto_semana",
+                "query": {
+                  "datasetName": "ds_cambios_semana",
+                  "fields": [{"name": "producto", "expression": "`producto`"}],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_producto_recientes",
+                "query": {
+                  "datasetName": "ds_cambios_recientes",
+                  "fields": [{"name": "producto", "expression": "`producto`"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {"fieldName": "producto", "displayName": "Producto", "queryName": "q_producto_resumen"},
+                  {"fieldName": "producto", "displayName": "Producto", "queryName": "q_producto_semana"},
+                  {"fieldName": "producto", "displayName": "Producto", "queryName": "q_producto_recientes"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Producto"}
+            }
+          },
+          "position": {"x": 0, "y": 2, "width": 6, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "filtro-ambiente-resumen",
+            "queries": [
+              {
+                "name": "q_ambiente_resumen",
+                "query": {
+                  "datasetName": "ds_resumen",
+                  "fields": [{"name": "ambiente", "expression": "`ambiente`"}],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_ambiente_semana",
+                "query": {
+                  "datasetName": "ds_cambios_semana",
+                  "fields": [{"name": "ambiente", "expression": "`ambiente`"}],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_ambiente_recientes",
+                "query": {
+                  "datasetName": "ds_cambios_recientes",
+                  "fields": [{"name": "ambiente", "expression": "`ambiente`"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {"fieldName": "ambiente", "displayName": "Ambiente", "queryName": "q_ambiente_resumen"},
+                  {"fieldName": "ambiente", "displayName": "Ambiente", "queryName": "q_ambiente_semana"},
+                  {"fieldName": "ambiente", "displayName": "Ambiente", "queryName": "q_ambiente_recientes"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Ambiente"}
+            }
+          },
+          "position": {"x": 6, "y": 2, "width": 6, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "kpi-version-vigente",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_resumen",
+                  "fields": [{"name": "measure(Versión vigente)", "expression": "MEASURE(`Versión vigente`)"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {"fieldName": "measure(Versión vigente)", "displayName": "Versión vigente"}
+              },
+              "frame": {"showTitle": true, "title": "Versión vigente", "showDescription": true, "description": "La más reciente dentro del filtro"}
+            }
+          },
+          "position": {"x": 0, "y": 4, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi-cambios-30d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_resumen",
+                  "fields": [{"name": "measure(Cambios 30 días)", "expression": "MEASURE(`Cambios 30 días`)"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Cambios 30 días)",
+                  "displayName": "Cambios 30 días",
+                  "format": {"type": "number-plain", "decimalPlaces": {"type": "exact", "places": 0}}
+                }
+              },
+              "frame": {"showTitle": true, "title": "Cambios en 30 días", "showDescription": true, "description": "Ejecuciones del control"}
+            }
+          },
+          "position": {"x": 4, "y": 4, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi-bloqueados-30d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_resumen",
+                  "fields": [{"name": "measure(Bloqueados 30 días)", "expression": "MEASURE(`Bloqueados 30 días`)"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Bloqueados 30 días)",
+                  "displayName": "Bloqueados 30 días",
+                  "format": {"type": "number-plain", "decimalPlaces": {"type": "exact", "places": 0}}
+                }
+              },
+              "frame": {"showTitle": true, "title": "Bloqueados en 30 días", "showDescription": true, "description": "Cambios detenidos por el control"}
+            }
+          },
+          "position": {"x": 8, "y": 4, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi-cambios-nivel-2-3",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_resumen",
+                  "fields": [{"name": "measure(Cambios nivel 2 y 3)", "expression": "MEASURE(`Cambios nivel 2 y 3`)"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Cambios nivel 2 y 3)",
+                  "displayName": "Cambios nivel 2 y 3",
+                  "format": {"type": "number-plain", "decimalPlaces": {"type": "exact", "places": 0}}
+                }
+              },
+              "frame": {"showTitle": true, "title": "Cambios nivel 2 y 3", "showDescription": true, "description": "Requieren aprobación del COE o de gobierno"}
+            }
+          },
+          "position": {"x": 0, "y": 7, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi-calidad",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_resumen",
+                  "fields": [{"name": "measure(Calidad última corrida)", "expression": "MEASURE(`Calidad última corrida`)"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Calidad última corrida)",
+                  "displayName": "Calidad",
+                  "format": {"type": "number-percent", "decimalPlaces": {"type": "max", "places": 1}}
+                }
+              },
+              "frame": {"showTitle": true, "title": "Calidad de la última corrida", "showDescription": true, "description": "Reglas de calidad en OK"}
+            }
+          },
+          "position": {"x": 4, "y": 7, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi-sincronizacion",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_resumen",
+                  "fields": [{"name": "measure(Última sincronización Collibra)", "expression": "MEASURE(`Última sincronización Collibra`)"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {"fieldName": "measure(Última sincronización Collibra)", "displayName": "Última sincronización"}
+              },
+              "frame": {"showTitle": true, "title": "Última sincronización Collibra", "showDescription": true, "description": "Registro de sincronización"}
+            }
+          },
+          "position": {"x": 8, "y": 7, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "grafico-niveles-semana",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_cambios_semana",
+                  "fields": [
+                    {"name": "semana", "expression": "`semana`"},
+                    {"name": "nivel_etiqueta", "expression": "`nivel_etiqueta`"},
+                    {"name": "sum(ejecuciones)", "expression": "SUM(`ejecuciones`)"}
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {"fieldName": "semana", "scale": {"type": "temporal"}, "displayName": "Semana"},
+                "y": {"fieldName": "sum(ejecuciones)", "scale": {"type": "quantitative"}, "displayName": "Ejecuciones"},
+                "color": {
+                  "fieldName": "nivel_etiqueta",
+                  "displayName": "Nivel",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {"value": "Bloqueado", "color": "#FF7E5C"},
+                      {"value": "Nivel 1 · producto", "color": "#1A9E8F"},
+                      {"value": "Nivel 2 · COE", "color": "#FFAB00"},
+                      {"value": "Nivel 3 · COE y gobierno", "color": "#8E6CC9"}
+                    ]
+                  }
+                }
+              },
+              "frame": {"showTitle": true, "title": "Ejecuciones por nivel, últimas 12 semanas", "showDescription": true, "description": "Cada barra suma las ejecuciones del control por nivel de aprobación"}
+            }
+          },
+          "position": {"x": 0, "y": 10, "width": 12, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "tabla-cambios-recientes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_cambios_recientes",
+                  "fields": [
+                    {"name": "fecha", "expression": "`fecha`"},
+                    {"name": "contrato_id", "expression": "`contrato_id`"},
+                    {"name": "version_cambio", "expression": "`version_cambio`"},
+                    {"name": "nivel_etiqueta", "expression": "`nivel_etiqueta`"},
+                    {"name": "resultado_etiqueta", "expression": "`resultado_etiqueta`"},
+                    {"name": "reglas_disparadas_texto", "expression": "`reglas_disparadas_texto`"},
+                    {"name": "commit_corto", "expression": "`commit_corto`"},
+                    {"name": "pr_texto", "expression": "`pr_texto`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "fecha", "displayName": "Fecha"},
+                  {"fieldName": "contrato_id", "displayName": "Contrato"},
+                  {"fieldName": "version_cambio", "displayName": "Versión"},
+                  {"fieldName": "nivel_etiqueta", "displayName": "Nivel"},
+                  {"fieldName": "resultado_etiqueta", "displayName": "Resultado"},
+                  {"fieldName": "reglas_disparadas_texto", "displayName": "Reglas disparadas"},
+                  {"fieldName": "commit_corto", "displayName": "Commit"},
+                  {"fieldName": "pr_texto", "displayName": "PR"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Cambios recientes", "showDescription": true, "description": "Las 50 ejecuciones más recientes"}
+            }
+          },
+          "position": {"x": 0, "y": 16, "width": 12, "height": 8}
+        }
+      ]
+    },
+    {
+      "name": "detalle",
+      "displayName": "Detalle",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "titulo-detalle",
+            "multilineTextboxSpec": {
+              "lines": ["## Detalle de controles, despliegues y cobertura\n"]
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "filtro-producto-detalle",
+            "queries": [
+              {
+                "name": "q_producto_reglas",
+                "query": {
+                  "datasetName": "ds_reglas",
+                  "fields": [{"name": "producto", "expression": "`producto`"}],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_producto_despliegues",
+                "query": {
+                  "datasetName": "ds_despliegues",
+                  "fields": [{"name": "producto", "expression": "`producto`"}],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_producto_calidad",
+                "query": {
+                  "datasetName": "ds_calidad",
+                  "fields": [{"name": "producto", "expression": "`producto`"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {"fieldName": "producto", "displayName": "Producto", "queryName": "q_producto_reglas"},
+                  {"fieldName": "producto", "displayName": "Producto", "queryName": "q_producto_despliegues"},
+                  {"fieldName": "producto", "displayName": "Producto", "queryName": "q_producto_calidad"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Producto"}
+            }
+          },
+          "position": {"x": 0, "y": 1, "width": 6, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "filtro-ambiente-detalle",
+            "queries": [
+              {
+                "name": "q_ambiente_reglas",
+                "query": {
+                  "datasetName": "ds_reglas",
+                  "fields": [{"name": "ambiente", "expression": "`ambiente`"}],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_ambiente_despliegues",
+                "query": {
+                  "datasetName": "ds_despliegues",
+                  "fields": [{"name": "ambiente", "expression": "`ambiente`"}],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_ambiente_calidad",
+                "query": {
+                  "datasetName": "ds_calidad",
+                  "fields": [{"name": "ambiente", "expression": "`ambiente`"}],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_ambiente_cobertura",
+                "query": {
+                  "datasetName": "ds_cobertura",
+                  "fields": [{"name": "ambiente", "expression": "`ambiente`"}],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {"fieldName": "ambiente", "displayName": "Ambiente", "queryName": "q_ambiente_reglas"},
+                  {"fieldName": "ambiente", "displayName": "Ambiente", "queryName": "q_ambiente_despliegues"},
+                  {"fieldName": "ambiente", "displayName": "Ambiente", "queryName": "q_ambiente_calidad"},
+                  {"fieldName": "ambiente", "displayName": "Ambiente", "queryName": "q_ambiente_cobertura"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Ambiente"}
+            }
+          },
+          "position": {"x": 6, "y": 1, "width": 6, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "tabla-reglas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_reglas",
+                  "fields": [
+                    {"name": "ejecucion_corta", "expression": "`ejecucion_corta`"},
+                    {"name": "iniciado_en", "expression": "`iniciado_en`"},
+                    {"name": "contrato_id", "expression": "`contrato_id`"},
+                    {"name": "regla_id", "expression": "`regla_id`"},
+                    {"name": "estado_etiqueta", "expression": "`estado_etiqueta`"},
+                    {"name": "codigo", "expression": "`codigo`"},
+                    {"name": "mensaje", "expression": "`mensaje`"},
+                    {"name": "evidencia_ia_etiqueta", "expression": "`evidencia_ia_etiqueta`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "ejecucion_corta", "displayName": "Ejecución"},
+                  {"fieldName": "iniciado_en", "displayName": "Inicio"},
+                  {"fieldName": "contrato_id", "displayName": "Contrato"},
+                  {"fieldName": "regla_id", "displayName": "Regla"},
+                  {"fieldName": "estado_etiqueta", "displayName": "Resultado"},
+                  {"fieldName": "codigo", "displayName": "Código"},
+                  {"fieldName": "mensaje", "displayName": "Mensaje"},
+                  {"fieldName": "evidencia_ia_etiqueta", "displayName": "Evidencia IA"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Resultados de reglas", "showDescription": true, "description": "Últimas 200 reglas evaluadas"}
+            }
+          },
+          "position": {"x": 0, "y": 3, "width": 12, "height": 8}
+        },
+        {
+          "widget": {
+            "name": "tabla-despliegues",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_despliegues",
+                  "fields": [
+                    {"name": "despliegue_corto", "expression": "`despliegue_corto`"},
+                    {"name": "iniciado_en", "expression": "`iniciado_en`"},
+                    {"name": "ambiente", "expression": "`ambiente`"},
+                    {"name": "contrato_id", "expression": "`contrato_id`"},
+                    {"name": "version", "expression": "`version`"},
+                    {"name": "commit_corto", "expression": "`commit_corto`"},
+                    {"name": "pr_texto", "expression": "`pr_texto`"},
+                    {"name": "recursos_crear", "expression": "`recursos_crear`"},
+                    {"name": "recursos_actualizar", "expression": "`recursos_actualizar`"},
+                    {"name": "recursos_borrar", "expression": "`recursos_borrar`"},
+                    {"name": "resultado_etiqueta", "expression": "`resultado_etiqueta`"},
+                    {"name": "desplegado_por", "expression": "`desplegado_por`"},
+                    {"name": "duracion_segundos", "expression": "`duracion_segundos`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "despliegue_corto", "displayName": "Despliegue"},
+                  {"fieldName": "iniciado_en", "displayName": "Inicio"},
+                  {"fieldName": "ambiente", "displayName": "Ambiente"},
+                  {"fieldName": "contrato_id", "displayName": "Contrato"},
+                  {"fieldName": "version", "displayName": "Versión"},
+                  {"fieldName": "commit_corto", "displayName": "Commit"},
+                  {"fieldName": "pr_texto", "displayName": "PR"},
+                  {"fieldName": "recursos_crear", "displayName": "Crear"},
+                  {"fieldName": "recursos_actualizar", "displayName": "Actualizar"},
+                  {"fieldName": "recursos_borrar", "displayName": "Borrar"},
+                  {"fieldName": "resultado_etiqueta", "displayName": "Resultado"},
+                  {"fieldName": "desplegado_por", "displayName": "Desplegado por"},
+                  {"fieldName": "duracion_segundos", "displayName": "Duración (s)"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Despliegues", "showDescription": true, "description": "Últimos 100 despliegues"}
+            }
+          },
+          "position": {"x": 0, "y": 11, "width": 12, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "tabla-calidad",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_calidad",
+                  "fields": [
+                    {"name": "ambiente", "expression": "`ambiente`"},
+                    {"name": "contrato_id", "expression": "`contrato_id`"},
+                    {"name": "version", "expression": "`version`"},
+                    {"name": "tabla", "expression": "`tabla`"},
+                    {"name": "regla", "expression": "`regla`"},
+                    {"name": "resultado_etiqueta", "expression": "`resultado_etiqueta`"},
+                    {"name": "valor", "expression": "`valor`"},
+                    {"name": "esperado", "expression": "`esperado`"},
+                    {"name": "evaluado_en", "expression": "`evaluado_en`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "ambiente", "displayName": "Ambiente"},
+                  {"fieldName": "contrato_id", "displayName": "Contrato"},
+                  {"fieldName": "version", "displayName": "Versión"},
+                  {"fieldName": "tabla", "displayName": "Tabla"},
+                  {"fieldName": "regla", "displayName": "Regla"},
+                  {"fieldName": "resultado_etiqueta", "displayName": "Resultado"},
+                  {"fieldName": "valor", "displayName": "Valor"},
+                  {"fieldName": "esperado", "displayName": "Esperado"},
+                  {"fieldName": "evaluado_en", "displayName": "Evaluado"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Calidad de la última corrida", "showDescription": true, "description": "Reglas de calidad de cada tabla en su última evaluación"}
+            }
+          },
+          "position": {"x": 0, "y": 17, "width": 12, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "tabla-sync-collibra",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_sync",
+                  "fields": [
+                    {"name": "sincronizado_en", "expression": "`sincronizado_en`"},
+                    {"name": "direccion_etiqueta", "expression": "`direccion_etiqueta`"},
+                    {"name": "activo", "expression": "`activo`"},
+                    {"name": "atributo", "expression": "`atributo`"},
+                    {"name": "estado_etiqueta", "expression": "`estado_etiqueta`"},
+                    {"name": "mensaje", "expression": "`mensaje`"},
+                    {"name": "intento", "expression": "`intento`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "sincronizado_en", "displayName": "Fecha"},
+                  {"fieldName": "direccion_etiqueta", "displayName": "Dirección"},
+                  {"fieldName": "activo", "displayName": "Activo"},
+                  {"fieldName": "atributo", "displayName": "Atributo"},
+                  {"fieldName": "estado_etiqueta", "displayName": "Estado"},
+                  {"fieldName": "mensaje", "displayName": "Mensaje"},
+                  {"fieldName": "intento", "displayName": "Intento"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Sincronizacion con Collibra", "showDescription": true, "description": "Últimas 100 entradas del registro de sincronización"}
+            }
+          },
+          "position": {"x": 0, "y": 23, "width": 12, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "tabla-cobertura",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_cobertura",
+                  "fields": [
+                    {"name": "ambiente", "expression": "`ambiente`"},
+                    {"name": "tabla_completa", "expression": "`tabla_completa`"},
+                    {"name": "estado_cobertura", "expression": "`estado_cobertura`"},
+                    {"name": "contrato_id", "expression": "`contrato_id`"},
+                    {"name": "evaluado_en", "expression": "`evaluado_en`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "ambiente", "displayName": "Ambiente"},
+                  {"fieldName": "tabla_completa", "displayName": "Tabla"},
+                  {"fieldName": "estado_cobertura", "displayName": "Estado"},
+                  {"fieldName": "contrato_id", "displayName": "Contrato"},
+                  {"fieldName": "evaluado_en", "displayName": "Evaluado"}
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Cobertura de tablas", "showDescription": true, "description": "Las tablas sin contrato aparecen primero"}
+            }
+          },
+          "position": {"x": 0, "y": 29, "width": 12, "height": 6}
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {"light": "#F5F7F9", "dark": "#0F1B21"},
+      "widgetBackgroundColor": {"light": "#FFFFFF", "dark": "#162830"},
+      "widgetBorderColor": {"light": "#FFFFFF", "dark": "#162830"},
+      "fontColor": {"light": "#1B3139", "dark": "#E6EEF2"},
+      "selectionColor": {"light": "#FF3621", "dark": "#FF6B5B"},
+      "visualizationColors": ["#1B3139", "#2272B4", "#8E6CC9", "#FFAB00", "#1A9E8F", "#7A8B99"],
+      "widgetHeaderAlignment": "LEFT",
+      "widgetCornerRadius": 8
+    },
+    "genieSpace": {
+      "isEnabled": true,
+      "overrideId": "${resources.genie_spaces.contratos_preguntas.id}",
+      "enablementMode": "ENABLED"
+    }
+  }
+}

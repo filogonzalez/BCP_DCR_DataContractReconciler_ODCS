@@ -1,0 +1,14 @@
+# Quien puede aprobar cada rol. En la demo hay una sola persona, por eso se permite autoaprobacion.
+# Para BCP: permitir_autoaprobacion: false
+permitir_autoaprobacion: true
+roles:
+  responsable_producto:
+    cuentas_saldos: [filogonzalez]
+    tarjetas_consumos: [filogonzalez]
+  coe: [filogonzalez]
+  gobierno: [filogonzalez]
+niveles:
+  NIVEL_1: [responsable_producto]
+  NIVEL_2: [coe]
+  NIVEL_3: [coe, gobierno]
+promocion_pre: [coe]

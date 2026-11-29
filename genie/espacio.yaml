@@ -1,0 +1,157 @@
+# Espacio de Genie sobre las vistas de gobierno.
+# "contratos generar" lo convierte en resources/generados/genie_contratos.yml (recurso genie_spaces del bundle).
+# Los marcadores {catalogo} y {esquema_gobierno} pasan a ${var.catalogo} y ${var.esquema_gobierno}, que el bundle
+# resuelve en cada target. Aqui no va el nombre del catalogo fisico.
+title: Contratos de datos · preguntas
+description: >-
+  Preguntas en lenguaje natural sobre los contratos de datos: versiones vigentes, cambios y su nivel de
+  aprobación, cambios bloqueados y su motivo, aprobaciones pendientes, calidad, despliegues, sincronización
+  con Collibra y cobertura de tablas. Solo consulta las vistas de gobierno listadas; no lee datos de negocio.
+origen:
+  catalogo: "{catalogo}"
+  esquema: "{esquema_gobierno}"
+tablas:
+  - nombre: v_resumen_producto
+    descripcion: Una fila por contrato y ambiente con la versión vigente, cambios, bloqueos de los últimos 30 días, calidad y última sincronización.
+    columnas:
+      - {nombre: ambiente, coincidencia: true}
+      - {nombre: cambios_nivel_2_3_30d, descripcion: Cambios de nivel 2 o 3 en los últimos 30 días., sinonimos: [cambios relevantes]}
+      - {nombre: contrato_id, descripcion: Identificador del contrato. Coincide con el producto de datos., sinonimos: [contrato, producto de datos], coincidencia: true}
+      - {nombre: calidad_ok_pct, descripcion: Proporción de reglas de calidad en OK en la última evaluación (0 a 1)., sinonimos: [calidad, porcentaje de calidad]}
+  - nombre: v_registro_vigente
+    descripcion: Versión vigente de cada contrato en cada ambiente, con responsable, commit corto y PR.
+    columnas:
+      - {nombre: ambiente, coincidencia: true}
+      - {nombre: commit_sha, ocultar: true}
+      - {nombre: contrato_id, sinonimos: [contrato, producto de datos], coincidencia: true}
+      - {nombre: version, descripcion: Versión vigente del contrato (semver)., sinonimos: [versión vigente]}
+  - nombre: v_activos_vigentes
+    descripcion: Tablas declaradas por cada contrato vigente, con sus insumos en texto. Sirve para saber qué contratos usan una tabla.
+    columnas:
+      - {nombre: ambiente, coincidencia: true}
+      - {nombre: contrato_id, sinonimos: [contrato], coincidencia: true}
+      - {nombre: insumos_texto, descripcion: Insumos de la tabla con la forma esquema.tabla separados por coma., sinonimos: [insumos, fuentes, dependencias]}
+      - {nombre: tabla, descripcion: Nombre de la tabla del contrato., sinonimos: [activo, tabla del contrato]}
+  - nombre: v_ejecuciones
+    descripcion: Cada ejecución del control sobre un cambio de contrato, con su resultado, nivel de aprobación, reglas disparadas, commit corto y PR.
+    columnas:
+      - {nombre: ambiente, coincidencia: true}
+      - {nombre: commit_sha, ocultar: true}
+      - {nombre: contrato_id, sinonimos: [contrato, producto de datos], coincidencia: true}
+      - {nombre: fecha, descripcion: Fecha de la ejecución del control., sinonimos: [día]}
+      - nombre: nivel_etiqueta
+        descripcion: >-
+          Nivel de aprobación calculado por las políticas. Nivel 1 · producto: cambio aditivo, aprueba el responsable del
+          producto. Nivel 2 · COE: cambio incompatible, de frecuencia, insumos o SLO, o con dependientes afectados.
+          Nivel 3 · COE y gobierno: cambio de clasificación, grupo de lectura o máscara, nuevos consumidores o posible
+          duplicado. Bloqueado: falló al menos una regla.
+        sinonimos: [nivel, nivel de aprobación]
+        coincidencia: true
+      - {nombre: pr_texto, descripcion: Número del pull request o el texto Sin PR., sinonimos: [PR, pull request]}
+      - {nombre: resultado_etiqueta, descripcion: Resultado del control, Aprobable o Bloqueado., sinonimos: [resultado, veredicto], coincidencia: true}
+      - {nombre: version_cambio, descripcion: Cambio de versión con la forma base a nueva., sinonimos: [cambio de versión]}
+  - nombre: v_resultados_reglas
+    descripcion: Resultado de cada regla por ejecución (OK, Advertencia, Falla, Omitida), con código y mensaje. Úsala para saber por qué se bloqueó un cambio.
+    columnas:
+      - nombre: codigo
+        descripcion: >-
+          Código de la regla. B01 atributo obligatorio faltante; B02 insumo inexistente; B03 frecuencia de la tabla
+          mayor que la de su insumo; B04 dato personal sin clasificación suficiente.
+        sinonimos: [código, código de bloqueo]
+        coincidencia: true
+      - {nombre: contrato_id, sinonimos: [contrato], coincidencia: true}
+      - {nombre: detalle, ocultar: true}
+      - {nombre: es_evidencia_ia, descripcion: Verdadero cuando la fila es evidencia de IA. La evidencia de IA nunca cambia el resultado ni el nivel., sinonimos: [evidencia de IA]}
+      - {nombre: estado_etiqueta, descripcion: Estado de la regla, OK, Advertencia, Falla u Omitida., sinonimos: [estado de la regla], coincidencia: true}
+  - nombre: v_aprobaciones_pendientes
+    descripcion: Cambios aprobables que todavía no tienen la aprobación de su nivel.
+    columnas:
+      - {nombre: commit_sha, ocultar: true}
+      - {nombre: nivel_etiqueta, sinonimos: [nivel, nivel de aprobación], coincidencia: true}
+  - nombre: v_despliegues
+    descripcion: Despliegues de contratos por ambiente, con recursos creados, actualizados y borrados, y resultado.
+    columnas:
+      - {nombre: ambiente, coincidencia: true}
+      - {nombre: commit_sha, ocultar: true}
+      - {nombre: resultado_etiqueta, sinonimos: [resultado], coincidencia: true}
+  - nombre: v_calidad_ultima
+    descripcion: Reglas de calidad de la última evaluación de cada tabla, con valor y valor esperado.
+    columnas:
+      - {nombre: resultado_etiqueta, descripcion: Resultado de la regla de calidad, OK o Falla., sinonimos: [resultado de calidad], coincidencia: true}
+  - nombre: v_sync_collibra
+    descripcion: Registro de sincronización entre Unity Catalog y Collibra, con dirección, atributo y estado.
+    columnas:
+      - {nombre: direccion_etiqueta, sinonimos: [dirección], coincidencia: true}
+      - {nombre: estado_etiqueta, sinonimos: [estado de la sincronización], coincidencia: true}
+  - nombre: v_cobertura_ultima
+    descripcion: Estado de cobertura de cada tabla en su última evaluación. Estado Sin contrato marca las tablas sin contrato.
+    columnas:
+      - {nombre: ambiente, coincidencia: true}
+      - {nombre: estado_cobertura, descripcion: Con contrato o Sin contrato., sinonimos: [cobertura], coincidencia: true}
+uniones:
+  - izquierda: v_ejecuciones
+    derecha: v_resultados_reglas
+    columna: ejecucion_id
+    relacion: ONE_TO_MANY
+instrucciones: |
+  ## PURPOSE
+  - Responde preguntas sobre los contratos de datos: versiones vigentes, cambios, niveles de aprobación, bloqueos, aprobaciones pendientes, calidad, despliegues, sincronización con Collibra y cobertura.
+  - Usuarios: COE de datos, gobierno de datos y responsables de producto.
+
+  ## DISAMBIGUATION
+  - Si no se indica ambiente (local, dev o pre), no filtres por ambiente.
+  - "Esta semana" son los últimos 7 días según la columna fecha; "este mes" son los últimos 30 días.
+  - "Por qué se bloqueó" se responde con las reglas en estado Falla de la ejecución bloqueada más reciente.
+
+  ## DATA QUALITY NOTES
+  - Las vistas pueden estar vacías en un ambiente nuevo hasta que corra el primer control o despliegue.
+
+  ## CONSTRAINTS
+  - Usa solo las vistas del espacio. No inventes contratos, tablas ni códigos de regla.
+  - Estas vistas no contienen datos de clientes. No intentes consultar tablas de negocio.
+
+  ## Instructions you must follow when providing summaries
+  - Responde en español, en frases cortas.
+  - Indica el ambiente y el rango de fechas que usaste.
+preguntas_ejemplo:
+  - ¿Por qué se bloqueó el último cambio de cuentas_saldos?
+  - ¿Qué contratos usan la tabla movimiento_core como insumo?
+  - ¿Qué cambió en los contratos de datos esta semana?
+  - ¿Qué aprobaciones están pendientes?
+  - ¿Qué versión está vigente de cada contrato en dev y en pre?
+  - ¿Cuántos cambios de nivel 2 y 3 hubo en los últimos 30 días?
+  - ¿Qué tablas no tienen contrato?
+  - ¿Cuál fue la calidad de la última corrida por producto?
+sql_ejemplo:
+  - pregunta: ¿Por qué se bloqueó el último cambio de cuentas_saldos?
+    sql: |
+      WITH ultima AS (
+        SELECT e.ejecucion_id
+        FROM {catalogo}.{esquema_gobierno}.v_ejecuciones e
+        WHERE e.contrato_id = 'cuentas_saldos' AND e.resultado = 'BLOQUEADO'
+        ORDER BY e.iniciado_en DESC
+        LIMIT 1
+      )
+      SELECT r.regla_id, r.codigo, r.mensaje
+      FROM {catalogo}.{esquema_gobierno}.v_resultados_reglas r
+      JOIN ultima u ON r.ejecucion_id = u.ejecucion_id
+      WHERE r.estado = 'falla'
+  - pregunta: ¿Qué contratos usan la tabla movimiento_core como insumo?
+    sql: |
+      SELECT DISTINCT a.contrato_id, a.version, a.ambiente, a.nombre_completo, a.insumos_texto
+      FROM {catalogo}.{esquema_gobierno}.v_activos_vigentes a
+      WHERE a.insumos_texto LIKE '%movimiento_core%'
+      ORDER BY a.contrato_id, a.ambiente
+  - pregunta: ¿Qué cambió en los contratos de datos esta semana?
+    sql: |
+      SELECT e.fecha, e.contrato_id, e.ambiente, e.version_cambio, e.nivel_etiqueta, e.resultado_etiqueta, e.commit_corto, e.pr_texto
+      FROM {catalogo}.{esquema_gobierno}.v_ejecuciones e
+      WHERE e.fecha >= date_sub(current_date(), 7)
+      ORDER BY e.iniciado_en DESC
+  - pregunta: ¿Cuántos cambios de nivel 2 y 3 hubo por contrato en los últimos 30 días?
+    sql: |
+      SELECT e.contrato_id, e.nivel_etiqueta, COUNT(*) AS cambios
+      FROM {catalogo}.{esquema_gobierno}.v_ejecuciones e
+      WHERE e.fecha >= date_sub(current_date(), 30) AND e.nivel IN ('NIVEL_2', 'NIVEL_3')
+      GROUP BY e.contrato_id, e.nivel_etiqueta
+      ORDER BY cambios DESC

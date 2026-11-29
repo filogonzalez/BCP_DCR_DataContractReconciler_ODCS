@@ -1,0 +1,92 @@
+name: debug-oidc
+
+# Muestra solo los reclamos sub, aud e iss del token OIDC de GitHub. Nunca imprime el token.
+# Sirve para registrar el sujeto (subject) en Databricks para cada contexto de ejecucion.
+on:
+  workflow_dispatch:
+    inputs:
+      audiencia:
+        description: Audiencia del token (vacio usa la audiencia por defecto)
+        required: false
+        default: ""
+        type: string
+      ambiente:
+        description: Environment del job (ninguno, dev o pre)
+        required: true
+        default: ninguno
+        type: choice
+        options: [ninguno, dev, pre]
+
+permissions: {}
+
+jobs:
+  sin_ambiente:
+    name: Token sin environment
+    if: inputs.ambiente == 'ninguno'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AUDIENCIA: ${{ inputs.audiencia }}
+    steps:
+      - name: Codigo
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Reclamos del token
+        shell: bash
+        run: python scripts/ci/debug_oidc.py
+
+  ambiente_dev:
+    name: Token con environment dev
+    if: inputs.ambiente == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AUDIENCIA: ${{ inputs.audiencia }}
+    steps:
+      - name: Codigo
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Reclamos del token
+        shell: bash
+        run: python scripts/ci/debug_oidc.py
+
+  ambiente_pre:
+    name: Token con environment pre
+    if: inputs.ambiente == 'pre'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: pre
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AUDIENCIA: ${{ inputs.audiencia }}
+    steps:
+      - name: Codigo
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Reclamos del token
+        shell: bash
+        run: python scripts/ci/debug_oidc.py

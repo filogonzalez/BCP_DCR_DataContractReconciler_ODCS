@@ -1,0 +1,13 @@
+{
+  "resultado": "BLOQUEADO",
+  "nivel": "BLOQUEADO",
+  "codigos": [
+    "B04"
+  ],
+  "dependientes": 3,
+  "disparadores_incluye": [
+    "cambio_aditivo"
+  ],
+  "disparadores_excluye": [],
+  "evidencia_ia": false
+}

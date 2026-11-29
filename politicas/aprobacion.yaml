@@ -1,0 +1,27 @@
+# Reglas de aprobacion, versionadas en Git y mantenidas por el COE.
+# El control siempre usa la version de esta politica que esta en main.
+version: 3
+
+bloqueo:
+  B01: atributo_obligatorio_faltante
+  B02: insumo_inexistente
+  B03: frecuencia_mayor_que_insumo
+  B04: dato_personal_sin_clasificar
+
+nivel_3:              # COE + Gobierno de datos
+  cambia: [clasificacion, grupo_lectura, mascara]
+  publica_a_nuevos_consumidores: true
+  posible_duplicado: true
+
+nivel_2:              # COE
+  cambio_incompatible: true
+  cambia: [frecuencia, insumos, slo]
+  dependientes_afectados: mayor_que_0
+  cambia_politicas: true
+
+nivel_1:              # responsable del producto
+  cambio_aditivo: true
+
+excepciones:
+  aprueba: coe
+  vence_en_dias: 30

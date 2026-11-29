@@ -1,0 +1,38 @@
+# Configuracion de pruebas: copia de config/ambientes.yaml con un catalogo fisico neutro.
+# No requiere variables de entorno. Solo la usan las pruebas y el modo --escenario.
+proyecto: contratos-datos-poc
+zona_horaria: America/Lima
+
+gobierno:
+  catalogo: catalogo_pruebas
+  esquema_gobierno: bcp_gob_gobierno
+  esquema_collibra: bcp_gob_collibra_mock
+
+esquemas:                     # esquemas logicos que usan contratos y SQL
+  core: core
+  cuentas_saldos: cuentas_saldos
+  tarjetas_consumos: tarjetas_consumos
+  riesgo: riesgo
+
+ambientes:
+  local:                      # solo para construir; usa los datos de dev y se destruye antes de los escenarios
+    catalogo_logico: bcp_dev
+    catalogo: catalogo_pruebas
+    prefijo_esquema: bcp_dev_
+  dev:
+    catalogo_logico: bcp_dev
+    catalogo: catalogo_pruebas
+    prefijo_esquema: bcp_dev_
+  pre:
+    catalogo_logico: bcp_pre
+    catalogo: catalogo_pruebas
+    prefijo_esquema: bcp_pre_
+
+grupos:
+  datos_sensibles: gr_datos_sensibles   # ve columnas enmascaradas sin mascara
+
+ia:
+  duplicados_habilitado: true      # el preflight lo confirmo: ai_similarity responde (0.90 en una prueba en espanol)
+  clasificacion_habilitada: true   # las etiquetas class.* de Data Classification existen en el workspace
+  umbral_duplicado: 0.40
+  zona_gris: [0.10, 0.40]

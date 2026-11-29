@@ -1,0 +1,159 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: tarjetas_consumos
+name: Consumos de tarjetas
+version: 1.0.0
+status: active
+tenant: BCP
+domain: banca_personas
+dataProduct: tarjetas_consumos
+description:
+  purpose: Consumos diarios de tarjetas por titular y por comercio, para analitica comercial.
+  usage: Analitica comercial y de riesgos.
+  limitations: El nombre del titular esta enmascarado.
+team:
+  name: Equipo Tarjetas
+  members:
+  - username: equipo.tarjetas
+    role: owner
+  - username: steward.banca_personas
+    role: steward
+servers:
+- server: dev
+  type: databricks
+  environment: dev
+  catalog: bcp_dev
+  schema: tarjetas_consumos
+- server: pre
+  type: databricks
+  environment: pre
+  catalog: bcp_pre
+  schema: tarjetas_consumos
+slaProperties:
+- property: availability
+  value: 99.0
+  unit: percent
+customProperties:
+- property: bcp.grupo_lectura
+  value: gr_tarjetas_consumos_lectura
+- property: bcp.slo_disponibilidad
+  value: '99.0'
+- property: bcp.usos_permitidos
+  value:
+  - analitica_comercial
+- property: bcp.consumidores
+  value:
+  - marketing
+  - riesgo
+schema:
+- name: consumo_diario
+  physicalName: consumo_diario
+  logicalType: object
+  description: Consumo diario por tarjeta y titular.
+  customProperties:
+  - property: bcp.modulo
+    value: tarjetas
+  - property: bcp.frecuencia
+    value: diaria
+  - property: bcp.horario
+    value: 07:00
+  - property: bcp.insumos
+    value:
+    - core.consumos_tarjeta
+  - property: bcp.transformacion
+    value: transformaciones/tarjetas_consumos/consumo_diario.sql
+  properties:
+  - name: fecha
+    physicalType: DATE
+    logicalType: date
+    description: Fecha del consumo.
+    classification: interno
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+  - name: tarjeta_id
+    physicalType: STRING
+    logicalType: string
+    description: Identificador interno de la tarjeta.
+    classification: confidencial
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 2
+  - name: cliente_id
+    physicalType: STRING
+    logicalType: string
+    description: Identificador interno del cliente.
+    classification: confidencial
+  - name: nombre_titular
+    physicalType: STRING
+    logicalType: string
+    description: Nombre del titular, enmascarado.
+    classification: restringido
+    customProperties:
+    - property: bcp.dato_personal
+      value: true
+    - property: bcp.mascara
+      value: parcial
+  - name: total_consumo
+    physicalType: DECIMAL(18,2)
+    logicalType: number
+    description: Suma de consumos del dia.
+    classification: confidencial
+  - name: num_consumos
+    physicalType: BIGINT
+    logicalType: integer
+    description: Numero de consumos del dia.
+    classification: interno
+  quality:
+  - type: sql
+    description: Sin consumos negativos
+    query: SELECT COUNT(*) FROM ${object} WHERE total_consumo < 0
+    mustBe: 0
+- name: consumo_por_comercio
+  physicalName: consumo_por_comercio
+  logicalType: object
+  description: Consumo diario por rubro y comercio.
+  customProperties:
+  - property: bcp.modulo
+    value: tarjetas
+  - property: bcp.frecuencia
+    value: diaria
+  - property: bcp.horario
+    value: 07:30
+  - property: bcp.insumos
+    value:
+    - core.consumos_tarjeta
+  - property: bcp.transformacion
+    value: transformaciones/tarjetas_consumos/consumo_por_comercio.sql
+  properties:
+  - name: fecha
+    physicalType: DATE
+    logicalType: date
+    description: Fecha del consumo.
+    classification: interno
+    required: true
+  - name: rubro
+    physicalType: STRING
+    logicalType: string
+    description: Rubro del comercio.
+    classification: interno
+  - name: comercio
+    physicalType: STRING
+    logicalType: string
+    description: Nombre del comercio.
+    classification: interno
+  - name: total_consumo
+    physicalType: DECIMAL(18,2)
+    logicalType: number
+    description: Suma de consumos.
+    classification: interno
+  - name: num_consumos
+    physicalType: BIGINT
+    logicalType: integer
+    description: Numero de consumos.
+    classification: interno
+  quality:
+  - type: sql
+    description: Sin rubros vacios
+    query: SELECT COUNT(*) FROM ${object} WHERE rubro IS NULL
+    mustBe: 0

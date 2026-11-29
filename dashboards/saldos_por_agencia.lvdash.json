@@ -1,0 +1,284 @@
+{
+  "datasets": [
+    {
+      "name": "ds_kpi_pen",
+      "displayName": "Saldo PEN último día",
+      "queryLines": [
+        "SELECT SUM(saldo_cierre) AS saldo_total ",
+        "FROM saldo_diario ",
+        "WHERE fecha = (SELECT MAX(fecha) FROM saldo_diario) ",
+        "AND moneda = 'PEN'"
+      ]
+    },
+    {
+      "name": "ds_kpi_usd",
+      "displayName": "Saldo USD último día",
+      "queryLines": [
+        "SELECT SUM(saldo_cierre) AS saldo_total ",
+        "FROM saldo_diario ",
+        "WHERE fecha = (SELECT MAX(fecha) FROM saldo_diario) ",
+        "AND moneda = 'USD'"
+      ]
+    },
+    {
+      "name": "ds_saldo_dia",
+      "displayName": "Saldo diario 60 días",
+      "queryLines": [
+        "SELECT fecha, moneda, SUM(saldo_cierre) AS saldo_total ",
+        "FROM saldo_diario ",
+        "WHERE fecha >= date_sub(current_date(), 60) ",
+        "GROUP BY fecha, moneda ",
+        "ORDER BY fecha"
+      ]
+    },
+    {
+      "name": "ds_top_agencias_pen",
+      "displayName": "Top 12 agencias PEN",
+      "queryLines": [
+        "SELECT agencia_id, SUM(saldo_cierre) AS saldo_total ",
+        "FROM saldo_diario ",
+        "WHERE fecha = (SELECT MAX(fecha) FROM saldo_diario) ",
+        "AND moneda = 'PEN' ",
+        "GROUP BY agencia_id ",
+        "ORDER BY saldo_total DESC ",
+        "LIMIT 12"
+      ]
+    },
+    {
+      "name": "ds_agencia_moneda",
+      "displayName": "Agencia y moneda último día",
+      "queryLines": [
+        "SELECT agencia_id, moneda, COUNT(DISTINCT cuenta_id) AS num_cuentas, SUM(saldo_cierre) AS saldo_total ",
+        "FROM saldo_diario ",
+        "WHERE fecha = (SELECT MAX(fecha) FROM saldo_diario) ",
+        "GROUP BY agencia_id, moneda ",
+        "ORDER BY agencia_id, moneda"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "saldos",
+      "displayName": "Saldos",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "titulo-saldos",
+            "multilineTextboxSpec": {
+              "lines": ["## Saldos por agencia\n"]
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "subtitulo-saldos",
+            "multilineTextboxSpec": {
+              "lines": ["Saldo de cierre diario de las cuentas por agencia y moneda."]
+            }
+          },
+          "position": {"x": 0, "y": 1, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "nota-agencias",
+            "multilineTextboxSpec": {
+              "lines": ["Nota: esta versión muestra agencia_id. Los nombres de agencia provienen de core.agencias y se incorporaran en una iteración posterior."]
+            }
+          },
+          "position": {"x": 0, "y": 2, "width": 12, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "kpi-saldo-pen",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpi_pen",
+                  "fields": [{"name": "saldo_total", "expression": "`saldo_total`"}],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "saldo_total",
+                  "displayName": "Saldo PEN",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "PEN",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {"type": "max", "places": 2}
+                  }
+                }
+              },
+              "frame": {"showTitle": true, "title": "Saldo total PEN", "showDescription": true, "description": "Último día disponible"}
+            }
+          },
+          "position": {"x": 0, "y": 4, "width": 6, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi-saldo-usd",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpi_usd",
+                  "fields": [{"name": "saldo_total", "expression": "`saldo_total`"}],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "saldo_total",
+                  "displayName": "Saldo USD",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {"type": "max", "places": 2}
+                  }
+                }
+              },
+              "frame": {"showTitle": true, "title": "Saldo total USD", "showDescription": true, "description": "Último día disponible"}
+            }
+          },
+          "position": {"x": 6, "y": 4, "width": 6, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "linea-saldo-dia",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_saldo_dia",
+                  "fields": [
+                    {"name": "fecha", "expression": "`fecha`"},
+                    {"name": "moneda", "expression": "`moneda`"},
+                    {"name": "saldo_total", "expression": "`saldo_total`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {"fieldName": "fecha", "scale": {"type": "temporal"}, "displayName": "Fecha"},
+                "y": {"fieldName": "saldo_total", "scale": {"type": "quantitative"}, "displayName": "Saldo de cierre"},
+                "color": {
+                  "fieldName": "moneda",
+                  "displayName": "Moneda",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {"value": "PEN", "color": "#2272B4"},
+                      {"value": "USD", "color": "#FFAB00"}
+                    ]
+                  }
+                }
+              },
+              "frame": {"showTitle": true, "title": "Saldo total diario, últimos 60 días", "showDescription": true, "description": "Suma de saldos de cierre por moneda"}
+            }
+          },
+          "position": {"x": 0, "y": 7, "width": 12, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "barra-top-agencias",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_top_agencias_pen",
+                  "fields": [
+                    {"name": "agencia_id", "expression": "`agencia_id`"},
+                    {"name": "saldo_total", "expression": "`saldo_total`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {"fieldName": "saldo_total", "scale": {"type": "quantitative"}, "displayName": "Saldo PEN"},
+                "y": {
+                  "fieldName": "agencia_id",
+                  "displayName": "Agencia",
+                  "scale": {"type": "categorical", "sort": {"by": "value"}}
+                }
+              },
+              "frame": {"showTitle": true, "title": "Top 12 agencias por saldo PEN", "showDescription": true, "description": "Último día disponible"}
+            }
+          },
+          "position": {"x": 0, "y": 13, "width": 6, "height": 7}
+        },
+        {
+          "widget": {
+            "name": "tabla-agencia-moneda",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_agencia_moneda",
+                  "fields": [
+                    {"name": "agencia_id", "expression": "`agencia_id`"},
+                    {"name": "moneda", "expression": "`moneda`"},
+                    {"name": "num_cuentas", "expression": "`num_cuentas`"},
+                    {"name": "saldo_total", "expression": "`saldo_total`"}
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "agencia_id", "displayName": "Agencia"},
+                  {"fieldName": "moneda", "displayName": "Moneda"},
+                  {"fieldName": "num_cuentas", "displayName": "Cuentas"},
+                  {
+                    "fieldName": "saldo_total",
+                    "displayName": "Saldo de cierre",
+                    "format": {"type": "number", "decimalPlaces": {"type": "exact", "places": 2}}
+                  }
+                ]
+              },
+              "frame": {"showTitle": true, "title": "Saldo por agencia y moneda", "showDescription": true, "description": "Último día disponible"}
+            }
+          },
+          "position": {"x": 6, "y": 13, "width": 6, "height": 7}
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {"light": "#F5F7F9", "dark": "#0F1B21"},
+      "widgetBackgroundColor": {"light": "#FFFFFF", "dark": "#162830"},
+      "widgetBorderColor": {"light": "#FFFFFF", "dark": "#162830"},
+      "fontColor": {"light": "#1B3139", "dark": "#E6EEF2"},
+      "selectionColor": {"light": "#FF3621", "dark": "#FF6B5B"},
+      "visualizationColors": ["#1B3139", "#2272B4", "#8E6CC9", "#FFAB00", "#1A9E8F", "#7A8B99"],
+      "widgetHeaderAlignment": "LEFT",
+      "widgetCornerRadius": 8
+    }
+  }
+}

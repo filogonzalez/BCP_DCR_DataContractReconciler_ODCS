@@ -1,0 +1,25 @@
+# Atributos obligatorios del estandar BCP (ficticio para la POC).
+contrato:
+  - id
+  - name
+  - version
+  - status
+  - domain
+  - dataProduct
+  - description.purpose
+  - team.members[role=owner]
+  - customProperties[bcp.grupo_lectura]
+  - customProperties[bcp.slo_disponibilidad]
+  - customProperties[bcp.usos_permitidos]
+tabla:
+  - physicalName
+  - description
+  - customProperties[bcp.modulo]
+  - customProperties[bcp.frecuencia]
+  - customProperties[bcp.insumos]
+  - customProperties[bcp.transformacion]
+columna:
+  - name
+  - physicalType
+  - description
+  - classification

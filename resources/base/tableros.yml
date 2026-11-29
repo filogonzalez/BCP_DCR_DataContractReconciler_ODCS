@@ -1,0 +1,21 @@
+# Tableros de AI/BI. Las consultas usan nombres de tabla sin catálogo ni esquema;
+# dataset_catalog y dataset_schema los completan por ambiente.
+resources:
+  dashboards:
+    contratos_datos:
+      display_name: "Contratos de datos"
+      file_path: ../../dashboards/contratos_datos.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalogo}
+      dataset_schema: ${var.esquema_gobierno}
+      parent_path: ${var.carpeta_raiz}/tableros
+      embed_credentials: false
+
+    saldos_por_agencia:
+      display_name: "Saldos por agencia"
+      file_path: ../../dashboards/saldos_por_agencia.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalogo}
+      dataset_schema: ${var.prefijo_esquema}cuentas_saldos
+      parent_path: ${var.carpeta_raiz}/tableros
+      embed_credentials: false

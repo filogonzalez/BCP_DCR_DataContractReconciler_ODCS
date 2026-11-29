@@ -1,0 +1,15 @@
+{
+  "resultado": "APROBABLE",
+  "nivel": "NIVEL_2",
+  "codigos": [],
+  "dependientes": 3,
+  "disparadores_incluye": [
+    "cambia.frecuencia",
+    "cambia.insumos",
+    "dependientes_afectados"
+  ],
+  "disparadores_excluye": [
+    "cambio_incompatible"
+  ],
+  "evidencia_ia": false
+}

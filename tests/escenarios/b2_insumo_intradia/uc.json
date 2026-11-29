@@ -1,0 +1,61 @@
+{
+  "catalogo": "catalogo_pruebas",
+  "tablas": {
+    "catalogo_pruebas.bcp_dev_core.agencias": {
+      "etiquetas": {
+        "bcp_frecuencia": "mensual"
+      }
+    },
+    "catalogo_pruebas.bcp_dev_core.clientes": {
+      "etiquetas": {
+        "bcp_frecuencia": "diaria"
+      }
+    },
+    "catalogo_pruebas.bcp_dev_core.cuentas": {
+      "etiquetas": {
+        "bcp_frecuencia": "diaria"
+      }
+    },
+    "catalogo_pruebas.bcp_dev_core.movimiento_core": {
+      "etiquetas": {
+        "bcp_frecuencia": "diaria"
+      }
+    },
+    "catalogo_pruebas.bcp_dev_core.movimiento_intradia": {
+      "etiquetas": {
+        "bcp_frecuencia": "horaria"
+      }
+    },
+    "catalogo_pruebas.bcp_dev_core.consumos_tarjeta": {
+      "etiquetas": {
+        "bcp_frecuencia": "diaria"
+      }
+    },
+    "catalogo_pruebas.bcp_dev_cuentas_saldos.saldo_diario": {
+      "etiquetas": {
+        "producto": "cuentas_saldos"
+      }
+    },
+    "catalogo_pruebas.bcp_dev_cuentas_saldos.movimiento_diario": {
+      "etiquetas": {
+        "producto": "cuentas_saldos"
+      }
+    },
+    "catalogo_pruebas.bcp_dev_riesgo.exposicion_diaria": {
+      "etiquetas": {}
+    },
+    "catalogo_pruebas.bcp_dev_cuentas_saldos.saldo_prom_mensual": {
+      "etiquetas": {
+        "producto": "cuentas_saldos"
+      }
+    }
+  },
+  "grupos": [
+    "gr_cuentas_saldos_lectura",
+    "gr_tarjetas_consumos_lectura",
+    "gr_datos_sensibles"
+  ],
+  "clasificacion_detectada": {
+    "catalogo_pruebas.bcp_dev_cuentas_saldos.saldo_diario.cuenta_id": "class.bank_account_number"
+  }
+}

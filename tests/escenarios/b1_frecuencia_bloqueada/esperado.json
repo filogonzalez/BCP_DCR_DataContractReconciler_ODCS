@@ -1,0 +1,13 @@
+{
+  "resultado": "BLOQUEADO",
+  "nivel": "BLOQUEADO",
+  "codigos": [
+    "B03"
+  ],
+  "dependientes": 3,
+  "disparadores_incluye": [
+    "cambia.frecuencia"
+  ],
+  "disparadores_excluye": [],
+  "evidencia_ia": false
+}
