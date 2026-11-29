@@ -178,8 +178,9 @@ def _cmd_validar(args, contexto):
         from databricks.sdk import WorkspaceClient
         git = git_mod.GitCLI(raiz)
         uc = CatalogoUC(ejecutor)
-        linaje = Linaje(ejecutor)
-        grupos = Grupos(WorkspaceClient())
+        cliente = WorkspaceClient()
+        linaje = Linaje(ejecutor, cliente=cliente)
+        grupos = Grupos(cliente)
         ia = IA(ejecutor) if contexto.ia.get("duplicados_habilitado", True) else None
     hoy = datetime.date.today()
     resultados = motor.validar(contexto, git, args.base_ref, args.head_ref, politicas, uc=uc, linaje=linaje,

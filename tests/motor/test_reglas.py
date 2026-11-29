@@ -363,3 +363,50 @@ class GruposRealTest(unittest.TestCase):
 
         with self.assertLogs("contratos.adaptadores.grupos", level="WARNING"):
             self.assertIsNone(Grupos(Cliente()).existe("gr_x"))
+
+
+class LinajeRealTableroTest(unittest.TestCase):
+    """nombre_tablero: nombre visible, borrado o en papelera como None, error de permisos conserva el id."""
+
+    def _linaje(self, respuesta):
+        from contratos.adaptadores.linaje import Linaje
+
+        class Lakeview:
+            llamadas = 0
+
+            def get(self, dashboard_id):
+                Lakeview.llamadas += 1
+                if isinstance(respuesta, Exception):
+                    raise respuesta
+                return respuesta
+
+        class Cliente:
+            lakeview = Lakeview()
+
+        return Linaje(None, cliente=Cliente()), Lakeview
+
+    def test_nombre_visible_y_cache(self):
+        import types
+        linaje, api = self._linaje(types.SimpleNamespace(display_name="[dev] Saldos por agencia", lifecycle_state="ACTIVE"))
+        self.assertEqual(linaje.nombre_tablero("01abc"), "[dev] Saldos por agencia")
+        self.assertEqual(linaje.nombre_tablero("01abc"), "[dev] Saldos por agencia")
+        self.assertEqual(api.llamadas, 1)
+
+    def test_papelera_y_borrado_son_none(self):
+        import types
+        linaje, _ = self._linaje(types.SimpleNamespace(display_name="x", lifecycle_state="TRASHED"))
+        self.assertIsNone(linaje.nombre_tablero("01abc"))
+
+        class NotFound(Exception):
+            pass
+
+        linaje, _ = self._linaje(NotFound("no existe"))
+        self.assertIsNone(linaje.nombre_tablero("01abc"))
+
+    def test_sin_permiso_conserva_el_id(self):
+        class PermissionDenied(Exception):
+            pass
+
+        linaje, _ = self._linaje(PermissionDenied("sin permiso"))
+        with self.assertLogs("contratos.linaje", level="WARNING"):
+            self.assertEqual(linaje.nombre_tablero("01abc"), "01abc")
