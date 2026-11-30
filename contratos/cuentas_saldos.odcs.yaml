@@ -2,7 +2,7 @@ apiVersion: v3.1.0
 kind: DataContract
 id: cuentas_saldos
 name: Saldos de cuentas
-version: 1.3.0
+version: 1.4.0
 status: active
 tenant: BCP
 domain: banca_personas
@@ -152,4 +152,46 @@ schema:
       - type: sql
         description: Numero de movimientos no negativo
         query: SELECT COUNT(*) FROM ${object} WHERE num_movimientos < 0
+        mustBe: 0
+  - name: saldo_prom_mensual
+    physicalName: saldo_prom_mensual
+    logicalType: object
+    description: Saldo promedio del mes por cuenta.
+    customProperties:
+      - property: bcp.modulo
+        value: ahorros
+      - property: bcp.frecuencia
+        value: mensual
+      - property: bcp.horario
+        value: "07:00"
+      - property: bcp.insumos
+        value: [cuentas_saldos.saldo_diario]
+      - property: bcp.transformacion
+        value: transformaciones/cuentas_saldos/saldo_prom_mensual.sql
+    properties:
+      - name: mes
+        physicalType: DATE
+        logicalType: date
+        description: Primer dia del mes.
+        classification: interno
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+      - name: cuenta_id
+        physicalType: STRING
+        logicalType: string
+        description: Identificador interno de la cuenta.
+        classification: confidencial
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+      - name: saldo_promedio
+        physicalType: DECIMAL(18,2)
+        logicalType: number
+        description: Promedio de los saldos de cierre del mes.
+        classification: confidencial
+    quality:
+      - type: sql
+        description: Sin saldos promedio nulos
+        query: SELECT COUNT(*) FROM ${object} WHERE saldo_promedio IS NULL
         mustBe: 0
