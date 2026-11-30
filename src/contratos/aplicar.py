@@ -74,7 +74,10 @@ def planificar(contexto, contratos, catalogo=None, grupos=None):
         cat = contexto.catalogo
         esq = sqlutil.ident(contexto.esquema_fisico(logico))
         pares_esquema = [("bcp_producto", c.producto), ("bcp_dominio", c.dominio)]
-        pares_esquema = [(k, v) for k, v in pares_esquema if v is not None]
+        lector = getattr(catalogo, "etiquetas_esquema", None) if catalogo is not None else None
+        actuales_esquema = lector(cat, contexto.esquema_fisico(logico)) if lector else {}
+        pares_esquema = [(k, v) for k, v in pares_esquema
+                         if v is not None and str(actuales_esquema.get(k)) != str(v)]
         if pares_esquema and agregar("ALTER SCHEMA " + cat + "." + esq + " SET TAGS (" + _sql_etiquetas(pares_esquema) + ")"):
             plan.etiquetas += len(pares_esquema)
 

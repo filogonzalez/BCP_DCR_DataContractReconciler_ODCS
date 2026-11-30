@@ -7,7 +7,7 @@ set -euo pipefail
 
 faltan=()
 [ -n "${DATABRICKS_HOST:-}" ] || faltan+=("DATABRICKS_HOST (secreto)")
-[ -n "${DATABRICKS_CLIENT_ID:-}" ] || faltan+=("DATABRICKS_CLIENT_ID (variable)")
+[ -n "${DATABRICKS_CLIENT_ID:-}" ] || faltan+=("DATABRICKS_CLIENT_ID (secreto)")
 if [ "${#faltan[@]}" -gt 0 ]; then
   echo "Faltan configuraciones: ${faltan[*]}" >&2
   exit 1

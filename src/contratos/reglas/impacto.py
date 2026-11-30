@@ -48,7 +48,12 @@ def evaluar(ctx):
                 tipo_entidad = fila.get("entity_type")
                 destino = fila.get("target_table_full_name")
                 if tipo_entidad == "DASHBOARD_V3":
-                    nombre = fila.get("entity_nombre") or str(fila.get("entity_id"))
+                    nombre = fila.get("entity_nombre")
+                    if not nombre:
+                        resolver = getattr(ctx.linaje, "nombre_tablero", None)
+                        nombre = resolver(fila.get("entity_id")) if resolver else str(fila.get("entity_id"))
+                        if nombre is None:  # tablero borrado: ya no depende de la tabla
+                            continue
                     agregar("tablero:" + nombre, {"nombre": nombre, "tipo": "tablero", "via": "linaje",
                                                   "por": "tablero " + str(fila.get("entity_id")),
                                                   "completo": None})

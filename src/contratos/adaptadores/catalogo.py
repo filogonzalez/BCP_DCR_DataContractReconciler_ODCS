@@ -36,6 +36,12 @@ class CatalogoUC:
             {"vista": self._info(cat, "table_tags"), "esq": esq, "tab": tab})
         return {f["tag_name"]: f["tag_value"] for f in filas}
 
+    def etiquetas_esquema(self, catalogo, esquema):
+        filas = self._ejecutor.ejecutar(
+            "SELECT tag_name, tag_value FROM IDENTIFIER(:vista) WHERE schema_name = :esq",
+            {"vista": self._info(catalogo, "schema_tags"), "esq": sqlutil.ident(esquema)})
+        return {f["tag_name"]: f["tag_value"] for f in filas}
+
     def etiquetas_columna(self, tabla_completa):
         cat, esq, tab = self._partes(tabla_completa)
         filas = self._ejecutor.ejecutar(
