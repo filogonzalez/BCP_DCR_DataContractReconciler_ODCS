@@ -82,7 +82,7 @@ jobs:
     name: Desplegar en dev
     needs: resolver
     if: needs.resolver.outputs.pr != ''
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_DATABRICKS || 'ubuntu-latest' }}
     timeout-minutes: 120
     environment: dev
     concurrency:
@@ -114,16 +114,39 @@ jobs:
           persist-credentials: false
 
       - name: Python 3.12
+        if: runner.environment == 'github-hosted'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Dependencias de Python
+        if: runner.environment == 'github-hosted'
         shell: bash
         run: pip install pyyaml jsonschema databricks-sdk
 
       - name: Databricks CLI
+        if: runner.environment == 'github-hosted'
         uses: databricks/setup-cli@main
+
+      - name: Entorno del runner propio
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${PYTHON_CI_BIN:?Defina PYTHON_CI_BIN en el archivo .env del runner}"
+          echo "$PYTHON_CI_BIN" >> "$GITHUB_PATH"
+          "$PYTHON_CI_BIN/python" -c "import yaml, jsonschema, databricks.sdk"
+          command -v databricks > /dev/null
+          # HOME temporal del job: el CLI no lee los perfiles del usuario de la maquina y, sin llavero del
+          # sistema en el servicio, guarda el token en un archivo que se borra al terminar el job.
+          casa="$RUNNER_TEMP/casa-ci"
+          mkdir -p "$casa"
+          : > "$casa/databrickscfg"
+          {
+            echo "HOME=$casa"
+            echo "DATABRICKS_CONFIG_FILE=$casa/databrickscfg"
+            echo "DATABRICKS_AUTH_STORAGE=plaintext"
+          } >> "$GITHUB_ENV"
 
       - name: Autenticacion de Databricks
         shell: bash

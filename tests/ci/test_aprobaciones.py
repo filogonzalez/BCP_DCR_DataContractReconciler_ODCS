@@ -207,6 +207,12 @@ class DecisionYCuerpoTest(unittest.TestCase):
                          ("APROBABLE", "NIVEL_2", "nivel-2"))
         self.assertEqual(salida["productos"], "cuentas_saldos")
 
+    def test_decidir_suma_productos_de_transformaciones_sin_contrato(self):
+        evidencia = {"resultado_global": "APROBABLE", "nivel_global": "NIVEL_1", "contratos": [],
+                     "productos_extra": ["tarjetas_consumos"]}
+        salida = mod.decidir("0", True, evidencia)
+        self.assertEqual((salida["nivel"], salida["productos"]), ("NIVEL_1", "tarjetas_consumos"))
+
     def test_decidir_bloqueado_con_codigo_1(self):
         salida = mod.decidir("1", True, self.evidencia("BLOQUEADO", "BLOQUEADO"))
         self.assertEqual((salida["resultado"], salida["etiqueta"]), ("BLOQUEADO", "bloqueado"))

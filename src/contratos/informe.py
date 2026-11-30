@@ -51,11 +51,31 @@ def _seccion(r, ejecucion_id, sha):
     return lineas
 
 
-def markdown(resultados, ejecucion_id, sha):
+def _lista_rutas(rutas, maximo=6):
+    visibles = ", ".join("`" + _celda(r) + "`" for r in rutas[:maximo])
+    resto = len(rutas) - maximo
+    return visibles + (" y " + plural(resto, "archivo más", "archivos más") if resto > 0 else "")
+
+
+def _seccion_fuera(fuera):
+    lineas = ["### Cambios fuera de los contratos", "**Resultado: " + ETIQUETA_NIVEL.get(fuera.nivel, fuera.nivel) + "**", ""]
+    if fuera.plataforma:
+        lineas.append("**Reglas del control o plataforma:** " + _lista_rutas(fuera.plataforma)
+                      + ". Las reglas del control no cambian sin el COE, y el PR se evalúa con las de main.")
+    if fuera.productos:
+        lineas.append("**Transformaciones sin cambio de contrato:** " + ", ".join(fuera.productos)
+                      + ". Aprueba el responsable de cada producto.")
+    return lineas
+
+
+def markdown(resultados, ejecucion_id, sha, fuera=None):
     """Texto del informe. La primera linea es el marcador de sticky comment; las secciones van separadas por una linea en blanco."""
-    if not resultados:
+    hay_fuera = fuera is not None and not fuera.vacio
+    if not resultados and not hay_fuera:
         return MARCADOR + "\n### Control de contratos · sin cambios en contratos\n"
     bloques = ["\n".join(_seccion(r, ejecucion_id, sha)) for r in resultados]
+    if hay_fuera:
+        bloques.append("\n".join(_seccion_fuera(fuera)))
     return MARCADOR + "\n" + "\n\n".join(bloques) + "\n"
 
 
