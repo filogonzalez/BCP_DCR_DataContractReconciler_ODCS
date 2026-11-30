@@ -8,7 +8,7 @@ ONBOARDING = ayuda.ESCENARIOS / "onboarding_tarjetas" / "cambio" / "contratos"
 
 
 def _contratos_repo():
-    return [parser.cargar_archivo(ayuda.RAIZ / "contratos" / "cuentas_saldos.odcs.yaml")[0]]
+    return [parser.cargar_archivo(ayuda.CONTRATO_PRUEBA)[0]]
 
 
 def _tarjetas():
