@@ -30,21 +30,6 @@ class ScriptsShellTest(unittest.TestCase):
                 contenido = archivo.read()
             return proceso, contenido
 
-    def test_runner_propio_aisla_home_y_guarda_token_en_archivo_temporal(self):
-        with tempfile.TemporaryDirectory() as temporal:
-            proceso, contenido = self._autenticar({"AUTH_MODO": "secreto", "DATABRICKS_CLIENT_SECRET": "x",
-                                                   "RUNNER_ENVIRONMENT": "self-hosted", "RUNNER_TEMP": temporal})
-        self.assertEqual(proceso.returncode, 0)
-        self.assertIn("HOME=" + os.path.join(temporal, "casa-ci"), contenido)
-        self.assertIn("DATABRICKS_AUTH_STORAGE=plaintext", contenido)
-        self.assertIn("DATABRICKS_CONFIG_FILE=" + os.path.join(temporal, "databrickscfg-ci"), contenido)
-
-    def test_runner_de_github_no_cambia_home(self):
-        proceso, contenido = self._autenticar({"AUTH_MODO": "oidc", "RUNNER_ENVIRONMENT": "github-hosted"})
-        self.assertEqual(proceso.returncode, 0)
-        self.assertNotIn("HOME=", contenido)
-        self.assertIn("DATABRICKS_CONFIG_FILE=", contenido)
-
     def test_modo_oidc_activa_github_oidc_sin_secreto(self):
         proceso, contenido = self._autenticar({"AUTH_MODO": "oidc"})
         self.assertEqual(proceso.returncode, 0)

@@ -173,8 +173,8 @@ Si el espacio de trabajo de Databricks tiene una lista de acceso por IP, los run
 
 - Los jobs que llaman a Databricks (`Control de contratos`, `Desplegar en dev`, `Promover a pre`) usan `runs-on: ${{ vars.RUNNER_DATABRICKS || 'ubuntu-latest' }}`. Con la variable vacía corren en GitHub; con una etiqueta, en un runner propio que sí está dentro de la red permitida.
 - Los jobs que solo hablan con GitHub (aprobaciones, resolver el PR, autorizar la promoción) siguen en `ubuntu-latest`.
-- En un runner propio no se instalan Python ni el CLI: el paso "Python y Databricks CLI del runner propio" agrega `PYTHON_CI_BIN` (archivo `.env` del runner) al `PATH` y comprueba que estén PyYAML, jsonschema, el SDK y el CLI.
-- `autenticar.sh` apunta `DATABRICKS_CONFIG_FILE` a un archivo vacío, para que el CLI no lea los perfiles de la máquina.
+- En un runner propio no se instalan Python ni el CLI: el paso "Entorno del runner propio" agrega `PYTHON_CI_BIN` (archivo `.env` del runner) al `PATH` y comprueba que estén PyYAML, jsonschema, el SDK y el CLI.
+- El mismo paso apunta `HOME` a la carpeta temporal del job, con una configuración de Databricks vacía y `DATABRICKS_AUTH_STORAGE=plaintext`: el CLI no lee los perfiles de la máquina y, como el servicio no tiene llavero del sistema, guarda el token en un archivo que se borra al terminar el job. Vive en el workflow y no en `autenticar.sh` porque el control usa los scripts de main.
 - Un PR desde un fork nunca usa el runner propio, y en este repositorio público toda ejecución de un colaborador externo espera la aprobación del dueño.
 
 En Azure DevOps la pieza equivalente es un agente propio (self-hosted agent) en una red permitida, o un pool de agentes administrados con red privada.

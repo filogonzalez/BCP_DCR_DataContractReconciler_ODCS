@@ -123,7 +123,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         uses: databricks/setup-cli@main
 
-      - name: Python y Databricks CLI del runner propio
+      - name: Entorno del runner propio
         if: runner.environment == 'self-hosted'
         shell: bash
         run: |
@@ -132,6 +132,16 @@ jobs:
           echo "$PYTHON_CI_BIN" >> "$GITHUB_PATH"
           "$PYTHON_CI_BIN/python" -c "import yaml, jsonschema, databricks.sdk"
           command -v databricks > /dev/null
+          # HOME temporal del job: el CLI no lee los perfiles del usuario de la maquina y, sin llavero del
+          # sistema en el servicio, guarda el token en un archivo que se borra al terminar el job.
+          casa="$RUNNER_TEMP/casa-ci"
+          mkdir -p "$casa"
+          : > "$casa/databrickscfg"
+          {
+            echo "HOME=$casa"
+            echo "DATABRICKS_CONFIG_FILE=$casa/databrickscfg"
+            echo "DATABRICKS_AUTH_STORAGE=plaintext"
+          } >> "$GITHUB_ENV"
 
       - name: Autenticacion de Databricks
         shell: bash

@@ -13,21 +13,6 @@ if [ "${#faltan[@]}" -gt 0 ]; then
   exit 1
 fi
 
-# Configuracion vacia: en un runner propio, el CLI y el SDK no deben leer los perfiles del usuario de la maquina.
-vacio="${RUNNER_TEMP:-/tmp}/databrickscfg-ci"
-: > "$vacio"
-if [ -n "${GITHUB_ENV:-}" ]; then
-  echo "DATABRICKS_CONFIG_FILE=$vacio" >> "$GITHUB_ENV"
-  # En un runner propio (servicio sin llavero del sistema) el CLI guarda el token en archivo. HOME apunta a la
-  # carpeta temporal del job, que se borra al terminar: el token no queda en la carpeta del usuario.
-  if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ]; then
-    casa="${RUNNER_TEMP:-/tmp}/casa-ci"
-    mkdir -p "$casa"
-    echo "HOME=$casa" >> "$GITHUB_ENV"
-    echo "DATABRICKS_AUTH_STORAGE=plaintext" >> "$GITHUB_ENV"
-  fi
-fi
-
 case "${AUTH_MODO:-}" in
   oidc)
     echo "DATABRICKS_AUTH_TYPE=github-oidc" >> "$GITHUB_ENV"
