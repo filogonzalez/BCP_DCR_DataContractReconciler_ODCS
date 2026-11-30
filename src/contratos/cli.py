@@ -196,8 +196,9 @@ def _cmd_validar(args, contexto):
         "motor_version": MOTOR_VERSION,
     }
     eid = motor.identificador(meta)
-    texto = informe.markdown(resultados, eid, args.sha)
-    datos = motor.evidencia(resultados, meta)
+    fuera = motor.fuera_de_contrato(git.archivos_cambiados(args.base_ref, args.head_ref), resultados, politicas)
+    texto = informe.markdown(resultados, eid, args.sha, fuera)
+    datos = motor.evidencia(resultados, meta, fuera)
     if args.salida_md:
         pathlib.Path(args.salida_md).write_text(texto, encoding="utf-8")
     else:
@@ -209,7 +210,7 @@ def _cmd_validar(args, contexto):
             logging.getLogger("contratos").warning("Modo sin Databricks: la evidencia no se registra")
         else:
             evidencia.escribir_ejecucion(contexto, ejecutor, datos)
-    global_resultado, _nivel = motor.resumen(resultados)
+    global_resultado, _nivel = motor.resumen(resultados, fuera)
     return CODIGO_BLOQUEADO if global_resultado == "BLOQUEADO" else CODIGO_APROBABLE
 
 

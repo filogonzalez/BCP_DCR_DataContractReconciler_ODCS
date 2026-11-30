@@ -48,6 +48,12 @@ Los niveles y los roles salen de `politicas/aprobacion.yaml` y `politicas/aproba
 | NIVEL_3 | COE y Gobierno de datos | `/aprobar coe` y `/aprobar gobierno` |
 | BLOQUEADO | Nadie puede aprobar | Corregir el contrato y esperar el nuevo control |
 
+Cambios fuera de los contratos:
+
+- Un PR que cambia las reglas del control o la plataforma (`politicas/`, `config/`, `src/`, `vendor/`, `scripts/`, `.github/`, `jobs/`, `resources/`, `sql/`, `notebooks/` o `databricks.yml`) es al menos NIVEL_2 y lo aprueba el COE, aunque no toque ningún contrato. Se evalúa con las reglas de main, así que no puede rebajarse su propio nivel.
+- Una transformación (`transformaciones/<producto>/`) cambiada sin cambio de su contrato exige al responsable de ese producto.
+- Documentación, tableros, Genie y pruebas no suben el nivel.
+
 Reglas de la aprobación:
 
 - Un `/aprobar` cuenta solo para el commit que era la cabeza del PR cuando se escribió el comentario. Un push posterior invalida las aprobaciones anteriores.
@@ -106,6 +112,7 @@ Variables del repositorio (Settings, Secrets and variables, Actions, Variables):
 | Nombre | Valor |
 |---|---|
 | `AUTH_MODO` | `oidc` o `secreto` |
+| `RUNNER_DATABRICKS` | Etiqueta del runner propio para los jobs que llaman a Databricks. Vacía: `ubuntu-latest` (sección 13). |
 
 Secretos del repositorio:
 
@@ -159,3 +166,16 @@ cd <raiz del repositorio>
 ```
 
 Las pruebas usan respuestas sintéticas y no hacen llamadas de red. Para que `discover -t .` encuentre el paquete `tests`, el repositorio necesita un `tests/__init__.py` vacío.
+
+## 13. Runner propio cuando el espacio de trabajo filtra por IP
+
+Si el espacio de trabajo de Databricks tiene una lista de acceso por IP, los runners de GitHub no llegan a la API (error 403 "blocked by Databricks IP ACL"). La lista de IP de GitHub cambia y tiene miles de rangos, así que no se agrega al espacio de trabajo. En su lugar:
+
+- Los jobs que llaman a Databricks (`Control de contratos`, `Desplegar en dev`, `Promover a pre`) usan `runs-on: ${{ vars.RUNNER_DATABRICKS || 'ubuntu-latest' }}`. Con la variable vacía corren en GitHub; con una etiqueta, en un runner propio que sí está dentro de la red permitida.
+- Los jobs que solo hablan con GitHub (aprobaciones, resolver el PR, autorizar la promoción) siguen en `ubuntu-latest`.
+- En un runner propio no se instalan Python ni el CLI: el paso "Entorno del runner propio" agrega `PYTHON_CI_BIN` (archivo `.env` del runner) al `PATH` y comprueba que estén PyYAML, jsonschema, el SDK y el CLI.
+- El mismo paso apunta `HOME` a la carpeta temporal del job, con una configuración de Databricks vacía y `DATABRICKS_AUTH_STORAGE=plaintext`: el CLI no lee los perfiles de la máquina y, como el servicio no tiene llavero del sistema, guarda el token en un archivo que se borra al terminar el job. Vive en el workflow y no en `autenticar.sh` porque el control usa los scripts de main.
+- Un PR desde un fork nunca usa el runner propio, y en este repositorio público toda ejecución de un colaborador externo espera la aprobación del dueño.
+
+En Azure DevOps la pieza equivalente es un agente propio (self-hosted agent) en una red permitida, o un pool de agentes administrados con red privada.
+

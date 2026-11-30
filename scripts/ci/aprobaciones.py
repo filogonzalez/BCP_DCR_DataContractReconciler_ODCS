@@ -237,7 +237,8 @@ def sincronizar(cliente, numero: int, sha: str, pol: dict) -> str:
 
 def decidir(codigo: str, previo: bool, evidencia: dict | None, motivo: str = "") -> dict:
     """Resultado global del control a partir del codigo de validar (0, 1, 2) y de la evidencia."""
-    productos = sorted({c.get("contrato_id") for c in (evidencia or {}).get("contratos", []) if c.get("contrato_id")})
+    productos = sorted({c.get("contrato_id") for c in (evidencia or {}).get("contratos", []) if c.get("contrato_id")}
+                       | {p for p in (evidencia or {}).get("productos_extra", []) or [] if p})
     if codigo == "1":
         nivel, resultado = "BLOQUEADO", "BLOQUEADO"
     elif codigo == "0" and previo and evidencia and evidencia.get("resultado_global") == "APROBABLE" \

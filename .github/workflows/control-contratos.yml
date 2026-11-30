@@ -16,7 +16,9 @@ concurrency:
 jobs:
   control:
     name: Control de contratos
-    runs-on: ubuntu-latest
+    # Los jobs que llaman a Databricks corren en el runner propio (variable RUNNER_DATABRICKS) cuando el
+    # espacio de trabajo filtra por IP. Un PR desde un fork nunca usa ese runner.
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && vars.RUNNER_DATABRICKS) || 'ubuntu-latest' }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -51,19 +53,42 @@ jobs:
           set -euo pipefail
           rm -rf .base
           mkdir .base
-          git archive origin/main src politicas scripts/ci | tar -x -C .base
+          git archive origin/main src politicas scripts/ci vendor config | tar -x -C .base
 
       - name: Python 3.12
+        if: runner.environment == 'github-hosted'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Dependencias de Python
+        if: runner.environment == 'github-hosted'
         shell: bash
         run: pip install pyyaml jsonschema databricks-sdk
 
       - name: Databricks CLI
+        if: runner.environment == 'github-hosted'
         uses: databricks/setup-cli@main
+
+      - name: Entorno del runner propio
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${PYTHON_CI_BIN:?Defina PYTHON_CI_BIN en el archivo .env del runner}"
+          echo "$PYTHON_CI_BIN" >> "$GITHUB_PATH"
+          "$PYTHON_CI_BIN/python" -c "import yaml, jsonschema, databricks.sdk"
+          command -v databricks > /dev/null
+          # HOME temporal del job: el CLI no lee los perfiles del usuario de la maquina y, sin llavero del
+          # sistema en el servicio, guarda el token en un archivo que se borra al terminar el job.
+          casa="$RUNNER_TEMP/casa-ci"
+          mkdir -p "$casa"
+          : > "$casa/databrickscfg"
+          {
+            echo "HOME=$casa"
+            echo "DATABRICKS_CONFIG_FILE=$casa/databrickscfg"
+            echo "DATABRICKS_AUTH_STORAGE=plaintext"
+          } >> "$GITHUB_ENV"
 
       - name: Autenticacion de Databricks
         shell: bash
@@ -97,7 +122,7 @@ jobs:
           set +e
           bash .base/scripts/ci/ejecutar.sh "validar" python -m contratos validar \
             --base-ref origin/main --head-ref HEAD \
-            --politicas .base/politicas --registrar-evidencia \
+            --politicas .base/politicas --config .base/config/ambientes.yaml --registrar-evidencia \
             --pr "$PR_NUMERO" --sha "$PR_SHA" --repositorio "$REPOSITORIO" \
             --ambiente dev --salida-md informe.md --salida-json evidencia.json
           codigo=$?
@@ -110,7 +135,7 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: .base/src
-        run: bash .base/scripts/ci/ejecutar.sh "generar" python -m contratos generar --ambiente dev
+        run: bash .base/scripts/ci/ejecutar.sh "generar" python -m contratos generar --ambiente dev --config .base/config/ambientes.yaml
 
       - name: Validar bundle (dev)
         id: bundle_validar
@@ -136,7 +161,7 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: .base/src
-        run: bash .base/scripts/ci/ejecutar.sh "plan UC" python -m contratos aplicar --ambiente dev --plan --salida-json plan_uc.json
+        run: bash .base/scripts/ci/ejecutar.sh "plan UC" python -m contratos aplicar --ambiente dev --plan --salida-json plan_uc.json --config .base/config/ambientes.yaml
 
       - name: Anexar los planes al informe
         id: anexar
@@ -144,7 +169,7 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: .base/src
-        run: bash .base/scripts/ci/ejecutar.sh "anexar planes" python -m contratos anexar-plan --informe informe.md --plan-bundle plan.json --plan-uc plan_uc.json
+        run: bash .base/scripts/ci/ejecutar.sh "anexar planes" python -m contratos anexar-plan --informe informe.md --plan-bundle plan.json --plan-uc plan_uc.json --config .base/config/ambientes.yaml
 
       - name: Resumen del plan del bundle
         if: steps.plan.outcome == 'success'
