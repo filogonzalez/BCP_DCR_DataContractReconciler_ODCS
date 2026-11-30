@@ -27,6 +27,17 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(plan.mascaras, 0)
         self.assertEqual(plan.advertencias, [])
 
+    def test_etiquetas_del_esquema_ya_aplicadas_no_se_proponen(self):
+        ctx = ayuda.contexto()
+        esquema = ctx.catalogo + "." + ctx.esquema_fisico("cuentas_saldos")
+        aplicadas = {esquema: {"bcp_producto": "cuentas_saldos", "bcp_dominio": "banca_personas"}}
+        con = aplicar.planificar(ctx, _contratos_repo(), catalogo=CatalogoFalso(esquemas=aplicadas),
+                                 grupos=GruposFalsos(["gr_cuentas_saldos_lectura"]))
+        sin = aplicar.planificar(ctx, _contratos_repo(), catalogo=CatalogoFalso(),
+                                 grupos=GruposFalsos(["gr_cuentas_saldos_lectura"]))
+        self.assertEqual(sin.etiquetas - con.etiquetas, 2)
+        self.assertFalse(any(sql.startswith("ALTER SCHEMA") for sql in con.sentencias))
+
     def test_no_hay_sentencias_destructivas(self):
         plan = aplicar.planificar(ayuda.contexto(), _contratos_repo(), catalogo=CatalogoFalso(),
                                   grupos=GruposFalsos(["gr_cuentas_saldos_lectura"]))

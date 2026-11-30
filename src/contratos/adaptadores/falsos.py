@@ -27,10 +27,14 @@ class EjecutorFalso:
 class CatalogoFalso:
     """Catalogo desde un diccionario con la forma de uc.json."""
 
-    def __init__(self, tablas=None, columnas=None, clasificacion=None):
+    def __init__(self, tablas=None, columnas=None, clasificacion=None, esquemas=None):
         self._tablas = dict(tablas or {})          # nombre completo -> {"etiquetas": {...}}
         self._columnas = dict(columnas or {})      # nombre completo -> {columna: tipo}
         self._clasificacion = dict(clasificacion or {})  # catalogo.esq.tabla.col -> clase
+        self._esquemas = dict(esquemas or {})      # catalogo.esquema -> {etiqueta: valor}
+
+    def etiquetas_esquema(self, catalogo, esquema):
+        return dict(self._esquemas.get(str(catalogo) + "." + str(esquema)) or {})
 
     def tabla_existe(self, tabla_completa):
         return tabla_completa in self._tablas
