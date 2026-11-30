@@ -13,6 +13,13 @@ if [ "${#faltan[@]}" -gt 0 ]; then
   exit 1
 fi
 
+# Configuracion vacia: en un runner propio, el CLI y el SDK no deben leer los perfiles del usuario de la maquina.
+vacio="${RUNNER_TEMP:-/tmp}/databrickscfg-ci"
+: > "$vacio"
+if [ -n "${GITHUB_ENV:-}" ]; then
+  echo "DATABRICKS_CONFIG_FILE=$vacio" >> "$GITHUB_ENV"
+fi
+
 case "${AUTH_MODO:-}" in
   oidc)
     echo "DATABRICKS_AUTH_TYPE=github-oidc" >> "$GITHUB_ENV"

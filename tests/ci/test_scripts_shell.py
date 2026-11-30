@@ -61,5 +61,18 @@ class ScriptsShellTest(unittest.TestCase):
         self.assertIn("<enlace omitido>", proceso.stdout)
 
 
+    def test_ejecutar_oculta_id_del_espacio_e_ip(self):
+        mensaje = ("Error: Source IP address: 172.16.10.129 is blocked by Databricks IP ACL for workspace: "
+                   "1234567890123456 [ReqId: x]; ver ?o=1234567890123456; version 1.18.0")
+        proceso = subprocess.run(
+            [BASH, os.path.join(CARPETA, "ejecutar.sh"), "prueba", "sh", "-c", "echo '" + mensaje + "'; exit 1"],
+            capture_output=True, text=True)
+        self.assertEqual(proceso.returncode, 1)
+        self.assertNotIn("1234567890123456", proceso.stdout)
+        self.assertNotIn("172.16.10.129", proceso.stdout)
+        self.assertIn("workspace: <id omitido>", proceso.stdout)
+        self.assertIn("<ip omitida>", proceso.stdout)
+        self.assertIn("version 1.18.0", proceso.stdout)
+
 if __name__ == "__main__":
     unittest.main()
