@@ -72,9 +72,10 @@ class EntornoTest(unittest.TestCase):
                 Contexto(RAIZ, "dev", config=cfg)
 
     def test_generar_offline_funciona_sin_variable(self):
-        with _sin_variable(), tempfile.TemporaryDirectory() as tmp:
+        with _sin_variable(), tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as raiz:
+            ayuda.raiz_temporal(raiz)
             with contextlib.redirect_stdout(io.StringIO()):
-                codigo = cli.main(["--raiz", str(RAIZ), "--sin-databricks", "generar", "--salida", tmp])
+                codigo = cli.main(["--raiz", raiz, "--sin-databricks", "generar", "--salida", tmp])
             escritos = sorted(pathlib.Path(tmp).glob("*.job.yml"))
             texto = escritos[0].read_text(encoding="utf-8") if escritos else ""
         self.assertEqual(codigo, 0)

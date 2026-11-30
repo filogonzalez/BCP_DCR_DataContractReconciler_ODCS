@@ -12,7 +12,7 @@ CLAVES = ["cuentas_saldos__movimiento_diario", "cuentas_saldos__saldo_diario"]
 
 
 def _contrato():
-    return parser.cargar_archivo(ayuda.RAIZ / "contratos" / "cuentas_saldos.odcs.yaml")[0]
+    return parser.cargar_archivo(ayuda.CONTRATO_PRUEBA)[0]
 
 
 class CronTest(unittest.TestCase):
