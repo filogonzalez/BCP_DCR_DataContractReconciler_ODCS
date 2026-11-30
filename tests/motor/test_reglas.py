@@ -9,7 +9,7 @@ from contratos.reglas import ContextoCambio, clasificacion, compatibilidad, dupl
 from contratos.reglas import insumos, seguridad
 from tests.motor import ayuda
 
-PRODUCTO = ayuda.RAIZ / "contratos" / "cuentas_saldos.odcs.yaml"
+PRODUCTO = ayuda.CONTRATO_PRUEBA
 
 
 def _contrato(datos=None):

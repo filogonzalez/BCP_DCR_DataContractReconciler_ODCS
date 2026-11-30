@@ -139,9 +139,10 @@ class ValidacionTest(unittest.TestCase):
 
 class GenerarTest(unittest.TestCase):
     def test_generar_escribe_el_espacio(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as raiz:
+            ayuda.raiz_temporal(raiz, con_genie=True)
             with contextlib.redirect_stdout(io.StringIO()) as salida:
-                codigo = cli.main(["--raiz", str(RAIZ), "--sin-databricks", "generar", "--salida", tmp])
+                codigo = cli.main(["--raiz", raiz, "--sin-databricks", "generar", "--salida", tmp])
             nombres = sorted(p.name for p in pathlib.Path(tmp).iterdir())
         self.assertEqual(codigo, 0)
         self.assertIn(genie.ARCHIVO, nombres)

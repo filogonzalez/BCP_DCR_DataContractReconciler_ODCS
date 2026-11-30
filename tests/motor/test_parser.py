@@ -9,19 +9,27 @@ from tests.motor import ayuda
 
 
 def _base():
-    return yaml.safe_load((ayuda.RAIZ / "contratos" / "cuentas_saldos.odcs.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load((ayuda.CONTRATO_PRUEBA).read_text(encoding="utf-8"))
 
 
 class ValidacionPositivaTest(unittest.TestCase):
-    def test_contrato_del_repo_cumple_el_esquema(self):
-        contrato, errores = parser.cargar_archivo(ayuda.RAIZ / "contratos" / "cuentas_saldos.odcs.yaml")
+    def test_todos_los_contratos_del_repo_cumplen_el_esquema(self):
+        rutas = sorted((ayuda.RAIZ / "contratos").glob("*.odcs.yaml"))
+        self.assertTrue(rutas)
+        for ruta in rutas:
+            contrato, errores = parser.cargar_archivo(ruta)
+            self.assertEqual(errores, [], ruta.name)
+            self.assertEqual(str(contrato.id) + ".odcs.yaml", ruta.name)
+
+    def test_contrato_fijo_de_pruebas_cumple_el_esquema(self):
+        contrato, errores = parser.cargar_archivo(ayuda.CONTRATO_PRUEBA)
         self.assertEqual(errores, [])
         self.assertEqual(contrato.id, "cuentas_saldos")
         self.assertEqual(contrato.version, "1.3.0")
         self.assertEqual({t.nombre for t in contrato.tablas}, {"saldo_diario", "movimiento_diario"})
 
     def test_modelo_expone_servidores_por_ambiente(self):
-        contrato, _ = parser.cargar_archivo(ayuda.RAIZ / "contratos" / "cuentas_saldos.odcs.yaml")
+        contrato, _ = parser.cargar_archivo(ayuda.CONTRATO_PRUEBA)
         self.assertEqual(contrato.catalogo_para("dev"), "bcp_dev")
         self.assertEqual(contrato.esquema_para("pre"), "cuentas_saldos")
         self.assertIsNone(contrato.catalogo_para("local"))
