@@ -48,6 +48,12 @@ Los niveles y los roles salen de `politicas/aprobacion.yaml` y `politicas/aproba
 | NIVEL_3 | COE y Gobierno de datos | `/aprobar coe` y `/aprobar gobierno` |
 | BLOQUEADO | Nadie puede aprobar | Corregir el contrato y esperar el nuevo control |
 
+Cambios fuera de los contratos:
+
+- Un PR que cambia las reglas del control o la plataforma (`politicas/`, `config/`, `src/`, `vendor/`, `scripts/`, `.github/`, `jobs/`, `resources/`, `sql/`, `notebooks/` o `databricks.yml`) es al menos NIVEL_2 y lo aprueba el COE, aunque no toque ningún contrato. Se evalúa con las reglas de main, así que no puede rebajarse su propio nivel.
+- Una transformación (`transformaciones/<producto>/`) cambiada sin cambio de su contrato exige al responsable de ese producto.
+- Documentación, tableros, Genie y pruebas no suben el nivel.
+
 Reglas de la aprobación:
 
 - Un `/aprobar` cuenta solo para el commit que era la cabeza del PR cuando se escribió el comentario. Un push posterior invalida las aprobaciones anteriores.

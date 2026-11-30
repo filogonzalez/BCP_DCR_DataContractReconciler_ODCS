@@ -126,14 +126,58 @@ def validar(contexto, git, base_ref, head_ref, politicas, uc=None, linaje=None, 
     return sorted(resultados, key=lambda r: r.contrato_id)
 
 
-def resumen(resultados):
-    """(resultado_global, nivel_global): BLOQUEADO si algun contrato bloquea; si no, el nivel mas alto."""
-    if not resultados:
-        return "APROBABLE", "NIVEL_1"
+# Rutas que no son contratos pero cambian las reglas del control o la plataforma. Suben el cambio al nivel del
+# disparador cambia_politicas de la politica vigente, y nunca por debajo del nivel 2: las reglas no cambian sin el COE.
+# Documentacion, tableros, Genie y pruebas no suben el nivel.
+PREFIJOS_PLATAFORMA = ("politicas/", "config/", "src/", "vendor/", "scripts/", ".github/", "jobs/", "resources/",
+                       "sql/", "notebooks/", "databricks.yml")
+NIVEL_MINIMO_PLATAFORMA = "NIVEL_2"
+
+
+@dataclass
+class FueraDeContrato:
+    """Cambios del PR fuera de los contratos que tambien exigen aprobacion."""
+    plataforma: list = field(default_factory=list)
+    productos: list = field(default_factory=list)  # transformaciones cambiadas sin cambio de su contrato
+    nivel: str | None = None
+
+    @property
+    def vacio(self):
+        return not self.plataforma and not self.productos
+
+    def a_dict(self):
+        return {"plataforma": list(self.plataforma), "productos": list(self.productos), "nivel": self.nivel}
+
+
+def _mayor_nivel(niveles):
+    return max(niveles, key=lambda n: politica.ORDEN_NIVEL.get(n, 1))
+
+
+def fuera_de_contrato(archivos, resultados, politicas):
+    """Rutas de plataforma y productos con transformaciones cambiadas que no tienen cambio de contrato en el PR."""
+    plataforma = sorted(r for r in archivos if r.startswith(PREFIJOS_PLATAFORMA))
+    con_contrato = {r.contrato_id for r in resultados}
+    productos = sorted({r.split("/")[1] for r in archivos
+                        if r.startswith("transformaciones/") and r.count("/") >= 2} - con_contrato)
+    nivel = None
+    if plataforma:
+        nivel = _mayor_nivel([politica.nivel(politicas.aprobacion, {"cambia_politicas"}), NIVEL_MINIMO_PLATAFORMA])
+    elif productos:
+        nivel = politica.nivel(politicas.aprobacion, set())
+    return FueraDeContrato(plataforma, productos, nivel)
+
+
+def resumen(resultados, fuera=None):
+    """(resultado_global, nivel_global): BLOQUEADO si algun contrato bloquea; si no, el nivel mas alto entre los
+    contratos y los cambios fuera de contratos."""
     if any(r.resultado == "BLOQUEADO" for r in resultados):
         return "BLOQUEADO", "BLOQUEADO"
-    mayor = max(resultados, key=lambda r: politica.ORDEN_NIVEL.get(r.nivel, 1))
-    return "APROBABLE", mayor.nivel
+    niveles = [r.nivel for r in resultados]
+    if fuera is not None and fuera.nivel:
+        niveles.append(fuera.nivel)
+    if not niveles:
+        return "APROBABLE", "NIVEL_1"
+    return "APROBABLE", _mayor_nivel(niveles)
 
 
 def identificador(meta):
@@ -142,9 +186,10 @@ def identificador(meta):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, "contratos:" + clave))
 
 
-def evidencia(resultados, meta):
+def evidencia(resultados, meta, fuera=None):
     """Diccionario de evidencia.json (determinista: sin marcas de tiempo)."""
-    global_resultado, global_nivel = resumen(resultados)
+    global_resultado, global_nivel = resumen(resultados, fuera)
+    fuera = fuera or FueraDeContrato()
     return {
         "ejecucion_id": identificador(meta),
         "motor_version": MOTOR_VERSION,
@@ -156,6 +201,8 @@ def evidencia(resultados, meta):
         "ambiente": meta.get("ambiente"),
         "resultado_global": global_resultado,
         "nivel_global": global_nivel,
+        "fuera_de_contrato": fuera.a_dict(),
+        "productos_extra": list(fuera.productos),
         "contratos": [
             {
                 "contrato_id": r.contrato_id,

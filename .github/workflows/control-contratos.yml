@@ -51,7 +51,7 @@ jobs:
           set -euo pipefail
           rm -rf .base
           mkdir .base
-          git archive origin/main src politicas scripts/ci | tar -x -C .base
+          git archive origin/main src politicas scripts/ci vendor config | tar -x -C .base
 
       - name: Python 3.12
         uses: actions/setup-python@v5
@@ -97,7 +97,7 @@ jobs:
           set +e
           bash .base/scripts/ci/ejecutar.sh "validar" python -m contratos validar \
             --base-ref origin/main --head-ref HEAD \
-            --politicas .base/politicas --registrar-evidencia \
+            --politicas .base/politicas --config .base/config/ambientes.yaml --registrar-evidencia \
             --pr "$PR_NUMERO" --sha "$PR_SHA" --repositorio "$REPOSITORIO" \
             --ambiente dev --salida-md informe.md --salida-json evidencia.json
           codigo=$?
@@ -110,7 +110,7 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: .base/src
-        run: bash .base/scripts/ci/ejecutar.sh "generar" python -m contratos generar --ambiente dev
+        run: bash .base/scripts/ci/ejecutar.sh "generar" python -m contratos generar --ambiente dev --config .base/config/ambientes.yaml
 
       - name: Validar bundle (dev)
         id: bundle_validar
@@ -136,7 +136,7 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: .base/src
-        run: bash .base/scripts/ci/ejecutar.sh "plan UC" python -m contratos aplicar --ambiente dev --plan --salida-json plan_uc.json
+        run: bash .base/scripts/ci/ejecutar.sh "plan UC" python -m contratos aplicar --ambiente dev --plan --salida-json plan_uc.json --config .base/config/ambientes.yaml
 
       - name: Anexar los planes al informe
         id: anexar
@@ -144,7 +144,7 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: .base/src
-        run: bash .base/scripts/ci/ejecutar.sh "anexar planes" python -m contratos anexar-plan --informe informe.md --plan-bundle plan.json --plan-uc plan_uc.json
+        run: bash .base/scripts/ci/ejecutar.sh "anexar planes" python -m contratos anexar-plan --informe informe.md --plan-bundle plan.json --plan-uc plan_uc.json --config .base/config/ambientes.yaml
 
       - name: Resumen del plan del bundle
         if: steps.plan.outcome == 'success'
