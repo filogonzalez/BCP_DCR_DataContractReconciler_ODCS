@@ -1,0 +1,74 @@
+# Jobs del Estudio. La app solo lee Unity Catalog: las escrituras (fichas, cumplimiento) pasan por estos jobs.
+resources:
+  jobs:
+    estudio_vigilancia:
+      name: "[estudio] Vigilancia de contratos"
+      description: "Evalua si las tablas de los contratos vigentes estan listas a la hora pactada y tan frescas como su frecuencia."
+      performance_target: STANDARD
+      schedule:
+        quartz_cron_expression: "0 15 9 * * ?"
+        timezone_id: America/Lima
+        pause_status: UNPAUSED
+      environments:
+        - environment_key: estudio
+          spec:
+            environment_version: "3"
+            dependencies: ["pyyaml>=6", "jsonschema>=4.20"]
+      tasks:
+        - task_key: vigilar
+          spark_python_task:
+            python_file: ../jobs/vigilancia.py
+            parameters: ["--raiz", "${workspace.file_path}", "--catalogo", "${var.catalogo}", "--ambiente", "dev"]
+          environment_key: estudio
+
+    estudio_publicar:
+      name: "[estudio] Publicar ficha"
+      description: "Guarda la ficha del producto y genera las salidas para Monte Carlo y el Marketplace privado."
+      performance_target: STANDARD
+      parameters:
+        - name: contrato
+          default: ""
+        - name: version
+          default: ""
+        - name: borrador
+          default: ""
+        - name: aprobaciones
+          default: "[]"
+        - name: persona
+          default: ""
+      environments:
+        - environment_key: estudio
+          spec:
+            environment_version: "3"
+            dependencies: ["pyyaml>=6", "jsonschema>=4.20"]
+      tasks:
+        - task_key: publicar
+          spark_python_task:
+            python_file: ../jobs/publicar.py
+            parameters: ["--raiz", "${workspace.file_path}", "--catalogo", "${var.catalogo}",
+                         "--volumen", "${var.catalogo}.${var.esquema_gobierno}.archivos_estudio", "--ambiente", "dev",
+                         "--contrato", "{{job.parameters.contrato}}", "--version", "{{job.parameters.version}}",
+                         "--borrador", "{{job.parameters.borrador}}", "--aprobaciones", "{{job.parameters.aprobaciones}}",
+                         "--persona", "{{job.parameters.persona}}"]
+          environment_key: estudio
+
+    estudio_prueba_ui:
+      name: "[estudio] Prueba de interfaz"
+      description: "Dibuja cada pagina del Estudio con streamlit.testing contra Unity Catalog y recorre un flujo de aprobacion."
+      performance_target: STANDARD
+      environments:
+        - environment_key: ui
+          spec:
+            environment_version: "3"
+            dependencies: ["streamlit>=1.40,<2", "pyyaml>=6", "jsonschema>=4.20", "databricks-sdk>=0.81",
+                           "sqlalchemy>=2.0", "psycopg[binary]>=3.1", "requests>=2.31"]
+      tasks:
+        - task_key: probar
+          spark_python_task:
+            python_file: ../jobs/prueba_ui.py
+            parameters: ["--raiz", "${workspace.file_path}", "--warehouse", "${var.warehouse_id}",
+                         "--volumen", "${var.catalogo}.${var.esquema_gobierno}.archivos_estudio",
+                         "--endpoint", "${var.modelo_endpoint}", "--job_publicar", "${resources.jobs.estudio_publicar.id}",
+                         "--job_vigilancia", "${resources.jobs.estudio_vigilancia.id}",
+                         "--repo", "filogonzalez/BCP_DCR_DataContractReconciler_ODCS"]
+          environment_key: ui

@@ -130,7 +130,7 @@ def validar(contexto, git, base_ref, head_ref, politicas, uc=None, linaje=None, 
 # disparador cambia_politicas de la politica vigente, y nunca por debajo del nivel 2: las reglas no cambian sin el COE.
 # Documentacion, tableros, Genie y pruebas no suben el nivel.
 PREFIJOS_PLATAFORMA = ("politicas/", "config/", "src/", "vendor/", "scripts/", ".github/", "jobs/", "resources/",
-                       "sql/", "notebooks/", "databricks.yml")
+                       "sql/", "notebooks/", "databricks.yml", "estudio/")
 NIVEL_MINIMO_PLATAFORMA = "NIVEL_2"
 
 

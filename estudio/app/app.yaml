@@ -1,0 +1,25 @@
+# Manifiesto de la app (Databricks Apps). Los recursos los inyecta la plataforma con valueFrom.
+# Lakebase inyecta PGHOST, PGPORT, PGDATABASE, PGUSER, PGSSLMODE y LAKEBASE_ENDPOINT por su recurso postgres.
+# El token de GitHub no pasa por variables: la app lo lee del secret scope bcp-estudio en tiempo de ejecucion.
+command:
+  - python
+  - lanzar.py
+env:
+  - name: STREAMLIT_SERVER_ENABLE_CORS
+    value: "false"
+  - name: STREAMLIT_SERVER_ENABLE_XSRF_PROTECTION
+    value: "false"
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: ESTUDIO_VOLUMEN
+    valueFrom: volumen
+  - name: ESTUDIO_MODELO_ENDPOINT
+    valueFrom: modelo
+  - name: ESTUDIO_JOB_PUBLICAR
+    valueFrom: job-publicar
+  - name: ESTUDIO_JOB_VIGILANCIA
+    valueFrom: job-vigilancia
+  - name: ESTUDIO_GITHUB_REPO
+    value: "filogonzalez/BCP_DCR_DataContractReconciler_ODCS"
+  - name: ESTUDIO_AMBIENTE
+    value: "dev"

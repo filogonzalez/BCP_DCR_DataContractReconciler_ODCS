@@ -19,7 +19,8 @@ class FueraDeContratoTest(unittest.TestCase):
     def test_politicas_motor_y_ci_exigen_al_coe(self):
         for ruta in ("politicas/aprobadores.yaml", "config/ambientes.yaml", "src/contratos/motor.py",
                      "scripts/ci/estado.py", ".github/workflows/desplegar.yml", "vendor/odcs/x.json",
-                     "jobs/certificar.py", "resources/base/tableros.yml", "databricks.yml"):
+                     "jobs/certificar.py", "resources/base/tableros.yml", "databricks.yml",
+                     "estudio/app/app.py", "estudio/resources/app.yml"):
             fuera = motor.fuera_de_contrato([ruta], [], POLITICAS)
             self.assertEqual(fuera.plataforma, [ruta])
             self.assertEqual(fuera.nivel, "NIVEL_2", ruta)
