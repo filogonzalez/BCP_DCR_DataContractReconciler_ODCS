@@ -289,3 +289,33 @@ class MigracionesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConfigVolumenTest(unittest.TestCase):
+    """La plataforma inyecta el recurso Volume como ruta (/Volumes/c/e/v); los jobs reciben c.e.v."""
+
+    def _con(self, valor):
+        import os
+        from unittest import mock
+        from estudio_app import config
+        entorno = {"ESTUDIO_VOLUMEN": valor}
+        with mock.patch.dict(os.environ, entorno, clear=False):
+            os.environ.pop("BCP_CATALOGO", None)
+            return config.volumen_nombre(), config.volumen_ruta(), config.catalogo()
+
+    def test_ruta_inyectada_por_la_plataforma(self):
+        self.assertEqual(self._con("/Volumes/cat_x/bcp_gob_gobierno/archivos_estudio"),
+                         ("cat_x.bcp_gob_gobierno.archivos_estudio", "/Volumes/cat_x/bcp_gob_gobierno/archivos_estudio",
+                          "cat_x"))
+
+    def test_nombre_con_puntos(self):
+        self.assertEqual(self._con("cat_x.bcp_gob_gobierno.archivos_estudio")[1],
+                         "/Volumes/cat_x/bcp_gob_gobierno/archivos_estudio")
+
+    def test_valor_invalido(self):
+        from estudio_app import config
+        for malo in ("", "/Volumes/solo/dos", "a.b"):
+            with self.subTest(valor=malo):
+                with self.assertRaises(RuntimeError):
+                    self._con(malo)
+                self.assertTrue(config)

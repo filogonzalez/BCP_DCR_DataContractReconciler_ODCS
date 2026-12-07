@@ -46,7 +46,9 @@ def main(argv=None):
     app_dir = "/tmp/estudio_prueba_ui/app"
     shutil.rmtree("/tmp/estudio_prueba_ui", ignore_errors=True)
     shutil.copytree(os.path.join(a.raiz, "app"), app_dir)
-    os.environ.update({"DATABRICKS_WAREHOUSE_ID": a.warehouse, "ESTUDIO_VOLUMEN": a.volumen,
+    # Mismo formato que inyecta la plataforma para el recurso Volume de la app: /Volumes/catalogo/esquema/volumen.
+    volumen_como_app = "/Volumes/" + a.volumen.replace(".", "/")
+    os.environ.update({"DATABRICKS_WAREHOUSE_ID": a.warehouse, "ESTUDIO_VOLUMEN": volumen_como_app,
                        "ESTUDIO_MODELO_ENDPOINT": a.endpoint, "ESTUDIO_JOB_PUBLICAR": a.job_publicar,
                        "ESTUDIO_JOB_VIGILANCIA": a.job_vigilancia, "ESTUDIO_GITHUB_REPO": a.repo,
                        "ESTUDIO_AMBIENTE": "dev", "ESTUDIO_ALMACEN": "sqlite",

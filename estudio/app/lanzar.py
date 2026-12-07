@@ -10,6 +10,29 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     log = logging.getLogger("estudio.lanzar")
     log.info("Variables de Lakebase presentes: %s", ", ".join(sorted(k for k in os.environ if k.startswith(("PG", "LAKEBASE")))) or "ninguna")
+
+    def _forma(valor):
+        """Forma de un valor de configuracion, sin mostrarlo."""
+        if valor is None:
+            return "ausente"
+        if valor == "":
+            return "vacio"
+        if valor.isdigit():
+            return "numero"
+        if valor.startswith("/"):
+            return "ruta con %d segmentos" % len([p for p in valor.split("/") if p])
+        return "texto con %d puntos" % valor.count(".")
+
+    for clave in ("DATABRICKS_WAREHOUSE_ID", "ESTUDIO_VOLUMEN", "ESTUDIO_MODELO_ENDPOINT", "ESTUDIO_JOB_PUBLICAR",
+                  "ESTUDIO_JOB_VIGILANCIA", "ESTUDIO_GITHUB_REPO", "ESTUDIO_AMBIENTE"):
+        log.info("Configuracion recibida %s: %s", clave, _forma(os.environ.get(clave)))
+    try:
+        from estudio_app import config
+        config.catalogo()
+        config.volumen_ruta()
+        log.info("Configuracion del Estudio resuelta: catalogo y Volume listos")
+    except Exception as exc:
+        log.error("Configuracion del Estudio incompleta: %s", exc)
     try:
         from databricks.sdk import WorkspaceClient
 

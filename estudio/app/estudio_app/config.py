@@ -16,21 +16,31 @@ def raiz_motor():
     return pathlib.Path(os.environ.get("ESTUDIO_RAIZ_MOTOR", str(RAIZ_APP / "motor")))
 
 
+def _partes_volumen():
+    """(catalogo, esquema, volumen) desde ESTUDIO_VOLUMEN. La plataforma inyecta el recurso Volume de la app como
+    ruta (/Volumes/catalogo/esquema/volumen); los jobs y las pruebas pueden pasar catalogo.esquema.volumen."""
+    valor = os.environ.get("ESTUDIO_VOLUMEN", "").strip()
+    if valor.startswith("/"):
+        partes = [p for p in valor.split("/") if p]
+        if len(partes) == 4 and partes[0] == "Volumes":
+            return tuple(partes[1:])
+    elif valor.count(".") == 2 and all(valor.split(".")):
+        return tuple(valor.split("."))
+    raise RuntimeError("ESTUDIO_VOLUMEN debe ser /Volumes/catalogo/esquema/volumen o catalogo.esquema.volumen; "
+                       "revise el recurso Volume de la app")
+
+
 def volumen_nombre():
-    """catalogo.esquema.volumen, inyectado por el recurso uc_securable de la app (valueFrom)."""
-    valor = os.environ.get("ESTUDIO_VOLUMEN", "")
-    if valor.count(".") != 2:
-        raise RuntimeError("Falta ESTUDIO_VOLUMEN (catalogo.esquema.volumen) en la configuracion de la app")
-    return valor
+    """catalogo.esquema.volumen del Volume del Estudio."""
+    return ".".join(_partes_volumen())
 
 
 def catalogo():
-    return os.environ.get("BCP_CATALOGO") or volumen_nombre().split(".")[0]
+    return os.environ.get("BCP_CATALOGO") or _partes_volumen()[0]
 
 
 def volumen_ruta():
-    cat, esquema, vol = volumen_nombre().split(".")
-    return "/Volumes/" + cat + "/" + esquema + "/" + vol
+    return "/Volumes/" + "/".join(_partes_volumen())
 
 
 def asegurar_entorno_motor():
