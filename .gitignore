@@ -14,3 +14,6 @@ docs/NOTAS_INTEGRACION.md
 # Carpetas que crea el despliegue dentro de la carpeta Git del workspace
 .bundle/
 tableros/
+
+# Estudio: motor copiado por estudio/preparar.sh
+estudio/app/motor/

@@ -1,0 +1,12 @@
+# Volume de archivos del Estudio y secret scope de la app (el token de GitHub lo carga el dueno con la CLI).
+resources:
+  volumes:
+    archivos_estudio:
+      catalog_name: ${var.catalogo}
+      schema_name: ${var.esquema_gobierno}
+      name: archivos_estudio
+      volume_type: MANAGED
+      comment: "Estudio de contratos: plantillas, Excel subidos, versiones congeladas y salidas para Monte Carlo y Marketplace"
+  secret_scopes:
+    estudio_secretos:
+      name: bcp-estudio

@@ -1,0 +1,39 @@
+# Bundle del Estudio de contratos (spike): app, Volume, secret scope, jobs de publicacion y vigilancia, alerta.
+# Sin host, perfil, rutas personales, correos ni el nombre del catalogo fisico: llegan por BUNDLE_VAR_* o por
+# .databricks/bundle/<target>/variable-overrides.json (fuera del repositorio).
+# Antes de desplegar: ./preparar.sh (copia el motor de contratos dentro de app/motor).
+
+bundle:
+  name: bcp-estudio-contratos
+
+include:
+  - resources/*.yml
+
+sync:
+  include:
+    - app/motor/**
+
+variables:
+  catalogo:
+    description: Catalogo fisico de Unity Catalog (nunca en el repositorio)
+  esquema_gobierno:
+    description: Esquema de gobierno donde viven el registro, la evidencia, las fichas y el Volume
+    default: bcp_gob_gobierno
+  warehouse_id:
+    description: SQL warehouse del Estudio
+  lakebase_rama:
+    description: Rama de Lakebase, projects/<proyecto>/branches/<rama>
+  lakebase_base:
+    description: Base de datos de Lakebase, projects/<proyecto>/branches/<rama>/databases/<base>
+  correo_hub:
+    description: Correo que recibe las alertas de vigilancia (Hub de Productivizacion)
+  nombre_app:
+    description: Nombre de la app (minusculas y guiones, hasta 30 caracteres)
+    default: bcp-estudio-contratos
+  modelo_endpoint:
+    description: Endpoint del modelo fundacional (en BCP, un modelo de Unity Gateway)
+    default: databricks-claude-sonnet-5-5
+
+targets:
+  dev:
+    default: true
